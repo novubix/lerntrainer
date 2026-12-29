@@ -128,14 +128,11 @@ const Training = {
 
   // Performance
 
-  
 letzteRueckmeldungDauer: 0,
 
 letzteSpeicherwarteDauer: 0,
 
-
-
-  /* =======================================================
+/* =======================================================
      02 – HILFSFUNKTIONEN
      ======================================================= */
 
@@ -340,8 +337,7 @@ letzteSpeicherwarteDauer: 0,
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      03 – INTELLIGENTES SCHWÄCHENTRAINING
      ======================================================= */
 
@@ -400,8 +396,7 @@ letzteSpeicherwarteDauer: 0,
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      04 – SERVERSTAND UND LOKALER FORTSCHRITT
      ======================================================= */
 
@@ -516,8 +511,7 @@ letzteSpeicherwarteDauer: 0,
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      05 – TRAINING STARTEN
      ======================================================= */
 
@@ -651,13 +645,11 @@ letzteSpeicherwarteDauer: 0,
     this.schwaechenAnzahl = 0;
     this.zufallsAnzahl = 0;
 
-    
 this.letzteRueckmeldungDauer = 0;
 
 this.letzteSpeicherwarteDauer = 0;
 
-
-    this.schwaechenanteil =
+this.schwaechenanteil =
       this.schwaechenanteilLesen();
 
     this.schwaechenPuffer =
@@ -799,8 +791,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      06 – ZEITMESSUNG
      ======================================================= */
 
@@ -957,7 +948,7 @@ this.letzteSpeicherwarteDauer = 0;
 
         "mathematik",
 
-        this.aufgabe?.rechenart || "",
+        this.aufgabe?.zeitKategorie || this.aufgabe?.rechenart || "",
 
         this.modus
 
@@ -971,8 +962,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      07 – AUTOMATISCHE INAKTIVITÄT
      ======================================================= */
 
@@ -1018,8 +1008,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      08 – PAUSENSTEUERUNG
      ======================================================= */
 
@@ -1064,7 +1053,7 @@ this.letzteSpeicherwarteDauer = 0;
 
           "mathematik",
 
-          this.aufgabe?.rechenart || "",
+          this.aufgabe?.zeitKategorie || this.aufgabe?.rechenart || "",
 
           this.modus
 
@@ -1196,8 +1185,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      09 – EINGABEFELDER
      ======================================================= */
 
@@ -1310,8 +1298,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      10 – ZAHLENBLOCK
      ======================================================= */
 
@@ -1353,7 +1340,8 @@ this.letzteSpeicherwarteDauer = 0;
       this.eingabefeld
     );
 
-    if (feld.value.length < 6) {
+    const maxZiffern = this.aufgabe?.rechenart === Runden.typ ? String(Runden.maxAntwort).length : 6;
+    if (feld.value.length < maxZiffern) {
       feld.value += String(zahl);
     }
 
@@ -1381,8 +1369,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      11 – HAUPTTASTE
      ======================================================= */
 
@@ -1472,8 +1459,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      12 – NEUE AUFGABE
      ======================================================= */
 
@@ -1564,8 +1550,14 @@ this.letzteSpeicherwarteDauer = 0;
 
     this.aufgabenZeitBestaetigt = 0;
 
-    document.getElementById("rechenaufgabe")
-      .textContent = this.aufgabe.aufgabe + " = ?";
+    const platzhalter = this.aufgabe.rechenart === Platzhalter.typ;
+    const anweisung = document.getElementById("rundungsanweisung");
+    anweisung.textContent = this.aufgabe.anweisung || "";
+    anweisung.hidden = !this.aufgabe.anweisung;
+    const aufgabentext = document.getElementById("rechenaufgabe");
+    aufgabentext.textContent = this.aufgabe.anzeige || this.aufgabe.aufgabe + (platzhalter ? "" : " = ?");
+    aufgabentext.classList.toggle("platzhalter-aufgabe", platzhalter);
+    document.getElementById("antwortLabel").textContent = platzhalter ? "Fehlende Zahl" : "Ergebnis";
 
     document.getElementById("antwort")
       .value = "";
@@ -1610,9 +1602,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-
-  /* =======================================================
+/* =======================================================
      13 – ANTWORTPRÜFUNG
      ======================================================= */
 
@@ -1638,7 +1628,7 @@ this.letzteSpeicherwarteDauer = 0;
 
       !/^\d+$/.test(antwort) ||
       !/^\d+$/.test(rest) ||
-      Number(antwort) > 999999 ||
+      Number(antwort) > (this.aufgabe.rechenart === Runden.typ ? Runden.maxAntwort : 999999) ||
       Number(rest) > 999999
 
     ) {
@@ -1706,8 +1696,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 13.1 – Ausstehende Antwort übernehmen
   // -------------------------------------------------------
 
@@ -1757,8 +1746,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   verarbeitungsStart - eintrag.startzeit;
 
-
-    const daten = eintrag.daten;
+const daten = eintrag.daten;
     const richtig = eintrag.richtig;
 
     // Vor der Übergabe entfernen, damit synchrone
@@ -1840,16 +1828,13 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-   this.letzteRueckmeldungDauer =
+this.letzteRueckmeldungDauer =
 
      performance.now() - verarbeitungsStart;
 
+},
 
-  },
-
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 13.2 – Automatische Antwortübernahme planen
   // -------------------------------------------------------
 
@@ -1883,10 +1868,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-
-
-  /* =======================================================
+/* =======================================================
      14 – SPEICHERWARTESCHLANGE
      ======================================================= */
 
@@ -1952,8 +1934,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  speicherAnzeigeAktualisieren() {
+speicherAnzeigeAktualisieren() {
 
     if (!this.speichermodulVerfuegbar()) {
       return;
@@ -1969,8 +1950,7 @@ this.letzteSpeicherwarteDauer = 0;
     let text = "";
     let farbe = "";
 
-
-    // Anzahl der offenen Antworten.
+// Anzahl der offenen Antworten.
 
     let warteschlange =
 
@@ -1982,8 +1962,7 @@ this.letzteSpeicherwarteDauer = 0;
 
       status.maximum;
 
-
-    // Zusätzlich vorgemerkte Antwort.
+// Zusätzlich vorgemerkte Antwort.
 
     if (this.ausstehendeAntwort) {
 
@@ -1991,8 +1970,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    // Speicherung dauerhaft angehalten.
+// Speicherung dauerhaft angehalten.
 
     if (status.blockiert) {
 
@@ -2004,8 +1982,7 @@ this.letzteSpeicherwarteDauer = 0;
 
       farbe = "#ef4444";
 
-
-    // Vorübergehender Verbindungsfehler.
+// Vorübergehender Verbindungsfehler.
 
     } else if (status.fehlerInFolge > 0) {
 
@@ -2017,8 +1994,7 @@ this.letzteSpeicherwarteDauer = 0;
 
       farbe = "#f59e0b";
 
-
-    // Warteschlange voll.
+// Warteschlange voll.
 
     } else if (this.ausstehendeAntwort) {
 
@@ -2026,8 +2002,7 @@ this.letzteSpeicherwarteDauer = 0;
 
       farbe = "#f59e0b";
 
-
-    // Normale Speicherung.
+// Normale Speicherung.
 
     } else if (
 
@@ -2041,8 +2016,7 @@ this.letzteSpeicherwarteDauer = 0;
 
       farbe = "#94a3b8";
 
-
-    // Alle Antworten bestätigt.
+// Alle Antworten bestätigt.
 
     } else {
 
@@ -2052,8 +2026,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    feld.hidden = false;
+feld.hidden = false;
 
     feld.style.color = farbe;
 
@@ -2067,8 +2040,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  speicherAblehnungBehandeln(
+speicherAblehnungBehandeln(
     ergebnis,
     antworten
   ) {
@@ -2144,8 +2116,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      15 – SERVERBESTÄTIGUNGEN
      ======================================================= */
 
@@ -2332,8 +2303,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     this.speicherBlockiert = false;
 
-
-    // Eine separat wartende Antwort muss
+// Eine separat wartende Antwort muss
     // zuerst übernommen werden.
 
     if (this.ausstehendeAntwort) {
@@ -2348,11 +2318,9 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
+this.speicherWartezeit = false;
 
-    this.speicherWartezeit = false;
-
-
-    // Angefordertes Trainingsende abschließen.
+// Angefordertes Trainingsende abschließen.
 
     if (this.beendenAngefordert) {
 
@@ -2362,8 +2330,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    // Tagesgrenze beachten.
+// Tagesgrenze beachten.
 
     if (this.tagesgrenzePruefen()) {
 
@@ -2371,8 +2338,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    // Erreichtes Tagesziel abschließen.
+// Erreichtes Tagesziel abschließen.
 
     if (this.tageszielLokalErreicht()) {
 
@@ -2382,8 +2348,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    // Ausstehenden Aufgabenwechsel durchführen.
+// Ausstehenden Aufgabenwechsel durchführen.
 
     if (
 
@@ -2401,8 +2366,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    // Angehaltene Lernzeit nach erfolgreicher
+// Angehaltene Lernzeit nach erfolgreicher
     // Speicherung wieder aufnehmen.
     //
     // Manuelle und automatische Pausen
@@ -2434,8 +2398,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     }
 
-
-    this.speicherAnzeigeAktualisieren();
+this.speicherAnzeigeAktualisieren();
 
     this.tasteAktualisieren();
 
@@ -2443,9 +2406,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-
-  /* =======================================================
+/* =======================================================
      16 – ERGEBNISVERARBEITUNG
      ======================================================= */
 
@@ -2518,8 +2479,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 16.2 – Erster oder zweiter Fehlversuch
   // -------------------------------------------------------
 
@@ -2555,8 +2515,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 16.3 – Dritter Fehlversuch
   // -------------------------------------------------------
 
@@ -2568,13 +2527,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     this.loesungSichtbar = true;
 
-    let loesung =
-
-      this.aufgabe.aufgabe +
-
-      " = " +
-
-      this.aufgabe.ergebnis;
+    let loesung = this.aufgabe.loesung || this.aufgabe.aufgabe + " = " + this.aufgabe.ergebnis;
 
     if (this.aufgabe.restEingabe) {
 
@@ -2588,7 +2541,7 @@ this.letzteSpeicherwarteDauer = 0;
 
     this.feedbackSetzen(
 
-      "Die richtige Lösung ist: " + loesung,
+      this.aufgabe.hilfetext || "Die richtige Lösung ist: " + loesung,
 
       "#2563eb"
 
@@ -2611,8 +2564,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      17 – AUFGABENWECHSEL
      ======================================================= */
 
@@ -2658,8 +2610,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      18 – LIVE-STATISTIK
      ======================================================= */
 
@@ -2822,8 +2773,7 @@ this.letzteSpeicherwarteDauer = 0;
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      19 – DIAGNOSE
      ======================================================= */
 
@@ -2881,7 +2831,6 @@ this.letzteSpeicherwarteDauer = 0;
 
       ...speicherStatistik,
 
-      
 letzteRueckmeldungMillisekunden:
 
   Math.round(
@@ -2922,8 +2871,7 @@ letzteSpeicherwarteMillisekunden:
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      20 – TRAINING BEENDEN
      ======================================================= */
 
@@ -3003,6 +2951,16 @@ letzteSpeicherwarteMillisekunden:
     if (!this.aktiv) return;
 
     if (!this.speicherLeer()) return;
+
+    if (this.zeitmodulVerfuegbar()) {
+      Zeitmessung.bestaetigteZeitVormerken();
+      if (Zeitmessung.speichert || Zeitmessung.warteschlange.size) {
+        this.feedbackSetzen("Deine Lernzeit wird gespeichert. Bitte lass den Tab geöffnet.", "#16a34a");
+        Zeitmessung.beiAbschlussQuittierung = () => this.abschlussAnzeigen();
+        if (!Zeitmessung.speichert && Zeitmessung.wiederholungsTimer === null) Zeitmessung.speichern();
+        return;
+      }
+    }
 
     if (!Speicherung.abschliessen()) return;
 
@@ -3244,7 +3202,6 @@ letzteSpeicherwarteMillisekunden:
 
 };
 
-
 /* =========================================================
    21 – BROWSEREREIGNISSE
    ========================================================= */
@@ -3270,7 +3227,6 @@ document.addEventListener(
   }
 
 );
-
 
 /* =========================================================
    ENDE – TRAININGSMODUL VERSION 1.5.1

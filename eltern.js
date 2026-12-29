@@ -36,13 +36,12 @@
 
 "use strict";
 
-
 /* =========================================================
    01 – KONSTANTEN UND PROGRAMMZUSTÄNDE
    ========================================================= */
 
-const ELTERN_API =
-  "https://script.google.com/macros/s/AKfycbx6F3oZPn5pFdMUbZvpFOuTuvMVMVS3vMbRLn0aKB-14H-r84Iw1GNd3iaMJr-p3_IE/exec";
+const elternUmgebung = window.LerntrainerServer;
+const ELTERN_API = elternUmgebung.api;
 
 const ELTERN_VERSION = "1.5.2";
 
@@ -80,10 +79,47 @@ const $ = id => document.getElementById(id);
 
 let elternLernzeitzielRegler = null;
 
-
 /* =========================================================
    02 – EINSTELLUNGSDEFINITIONEN
    ========================================================= */
+
+const RECHENARTEN_EINSTELLUNGEN = [
+  { key: "Addition", name: "Addition", felder: [
+    { key: "Zahlenraum_Addition", name: "Zahlenraum Addition", schritt: 10 }
+  ], zusammenfassung: ([max]) => "Bis " + max },
+  { key: "Subtraktion", name: "Subtraktion", felder: [
+    { key: "Zahlenraum_Subtraktion", name: "Zahlenraum Subtraktion", schritt: 10 }
+  ], zusammenfassung: ([max]) => "Bis " + max },
+  { key: "Multiplikation", name: "Multiplikation", aufsteigend: true, felder: [
+    { key: "Einmaleins_Min", name: "Einmaleins – Minimum", schritt: 1 },
+    { key: "Einmaleins_Max", name: "Einmaleins – Maximum", schritt: 1 }
+  ], zusammenfassung: ([min, max]) => min + "–" + max }
+];
+
+for (const { key, name, schluessel, optional } of [
+  { key: "Division", name: "Division", schluessel: ["Division_Max", "Divisor_Max", "Quotient_Max"],
+    optional: [false, false, true] },
+  { key: "Division_mit_Rest", name: "Division mit Rest",
+    schluessel: ["Division_Rest_Max", "Divisor_Rest_Max", "Quotient_Rest_Max"], optional: [true, true, true] }
+]) {
+  const namen = ["Dividend", "Divisor", "Quotient"];
+  RECHENARTEN_EINSTELLUNGEN.push({ key, name,
+    felder: schluessel.map((key, index) => ({
+      key, name: "Maximaler " + namen[index], schritt: index === 0 ? 10 : 1, optional: optional[index]
+    })),
+    zusammenfassung: werte => namen.map((name, i) => werte[i] === undefined ? "" : name + ": " + werte[i])
+      .filter(Boolean).join(" · ") || "Gemeinsame Divisionsgrenzen"
+  });
+}
+
+const PLATZHALTER_EINSTELLUNGEN = RECHENARTEN_EINSTELLUNGEN.map(art => ({
+  ...art,
+  key: Platzhalter.schluessel(art.key),
+  schalterText: "Platzhalter – " + art.name,
+  felder: art.felder.map(feld => ({ ...feld, key: Platzhalter.schluessel(feld.key), optional: true }))
+}));
+
+const RUNDEN_ZAHLENRAUM = { key: "Runden_Zahlenraum", name: "Zahlenraum", schritt: 100, optional: true };
 
 const EINSTELLUNGEN = [
 
@@ -103,6 +139,15 @@ const EINSTELLUNGEN = [
     info: "Anteil gezielter Schwächenaufgaben im Tagestraining."
   },
   {
+    gruppe: "Tagestraining",
+    key: "Aufgabenauswahl_Tag",
+    name: "Aufgabenauswahl",
+    typ: "regler",
+    auswahl: true,
+    schritt: 5,
+    optional: true
+  },
+  {
     gruppe: "Ueben",
     key: "Schwaechenanteil_Ueben",
     name: "Schwächenanteil",
@@ -112,84 +157,31 @@ const EINSTELLUNGEN = [
   },
   {
     gruppe: "Ueben",
-    key: "Uebungsbonus_Aufgaben",
-    name: "Aufgaben bis zum Bonus",
-    typ: "zahl"
-  },
-  {
-    gruppe: "Ueben",
-    key: "Uebungsbonus_Gold",
-    name: "Gold pro Übungsbonus",
-    typ: "zahl"
+    key: "Aufgabenauswahl_Frei",
+    name: "Aufgabenauswahl",
+    typ: "regler",
+    auswahl: true,
+    schritt: 5,
+    optional: true
   },
 
-  {
-    gruppe: "Rechenarten",
-    key: "Addition",
-    name: "Addition",
-    typ: "schalter"
-  },
-  {
-    gruppe: "Rechenarten",
-    key: "Subtraktion",
-    name: "Subtraktion",
-    typ: "schalter"
-  },
-  {
-    gruppe: "Rechenarten",
-    key: "Multiplikation",
-    name: "Multiplikation",
-    typ: "schalter"
-  },
-  {
-    gruppe: "Rechenarten",
-    key: "Division",
-    name: "Division",
-    typ: "schalter"
-  },
-  {
-    gruppe: "Rechenarten",
-    key: "Division_mit_Rest",
-    name: "Division mit Rest",
-    typ: "schalter"
-  },
+  ...RECHENARTEN_EINSTELLUNGEN.flatMap(({ key, name, felder }) => [
+    { gruppe: "Rechenarten", key, name, typ: "schalter" },
+    ...felder.map(feld => ({ gruppe: "Rechenarten", typ: "zahl", ...feld }))
+  ]),
 
-  {
-    gruppe: "Zahlenraeume",
-    key: "Zahlenraum_Addition",
-    name: "Zahlenraum Addition",
-    typ: "zahl"
-  },
-  {
-    gruppe: "Zahlenraeume",
-    key: "Zahlenraum_Subtraktion",
-    name: "Zahlenraum Subtraktion",
-    typ: "zahl"
-  },
-  {
-    gruppe: "Zahlenraeume",
-    key: "Einmaleins_Min",
-    name: "Einmaleins – Minimum",
-    typ: "zahl"
-  },
-  {
-    gruppe: "Zahlenraeume",
-    key: "Einmaleins_Max",
-    name: "Einmaleins – Maximum",
-    typ: "zahl"
-  },
-  {
-    gruppe: "Zahlenraeume",
-    key: "Division_Max",
-    name: "Division – maximaler Dividend",
-    typ: "zahl"
-  },
-  {
-    gruppe: "Zahlenraeume",
-    key: "Divisor_Max",
-    name: "Division – maximaler Divisor",
-    typ: "zahl"
-  },
+  { gruppe: "Rechenarten", key: Platzhalter.typ, name: "Platzhalteraufgaben", typ: "schalter", optional: true },
+  { gruppe: "Rechenarten", key: "Platzhalter_Position", name: "Platzhalterposition", typ: "regler", optional: true },
+  ...PLATZHALTER_EINSTELLUNGEN.flatMap(({ key, name, felder }) => [
+    { gruppe: "Rechenarten", key, name, typ: "schalter", optional: true },
+    ...felder.map(feld => ({ gruppe: "Rechenarten", typ: "zahl", ...feld }))
+  ]),
+  { gruppe: "Rechenarten", key: Runden.typ, name: "Runden", typ: "schalter", optional: true },
+  { gruppe: "Rechenarten", typ: "zahl", ...RUNDEN_ZAHLENRAUM },
+  ...Runden.stellen.map(({ name }) => ({
+    gruppe: "Rechenarten", key: Runden.schluessel(name), name: "Auf " + name + " runden",
+    typ: "schalter", optional: true
+  })),
 
   {
     gruppe: "Gold",
@@ -219,6 +211,20 @@ const EINSTELLUNGEN = [
     gruppe: "Gold",
     key: "Gold_Tagesziel",
     name: "Tagesziel abgeschlossen",
+    typ: "zahl"
+  },
+  {
+    gruppe: "Gold",
+    goldBereich: "Freies Üben",
+    key: "Uebungsbonus_Aufgaben",
+    name: "Aufgaben bis zum Bonus",
+    typ: "zahl"
+  },
+  {
+    gruppe: "Gold",
+    goldBereich: "Freies Üben",
+    key: "Uebungsbonus_Gold",
+    name: "Gold pro Übungsbonus",
     typ: "zahl"
   },
 
@@ -258,7 +264,6 @@ const EINSTELLUNGSGRUPPEN = [
   "Tagestraining",
   "Ueben",
   "Rechenarten",
-  "Zahlenraeume",
   "Gold",
   "Gewichtung"
 
@@ -272,7 +277,6 @@ const GEWICHTUNGSKEYS = [
   "Gewicht_RichtigInFolge"
 
 ];
-
 
 /* =========================================================
    03 – HILFSFUNKTIONEN
@@ -469,7 +473,6 @@ function beschaeftigtSetzen(wert) {
 
 }
 
-
 /* =========================================================
    04 – LOKALER SPEICHER
    ========================================================= */
@@ -517,7 +520,6 @@ function speicherLoeschen(key) {
   }
 
 }
-
 
 /* =========================================================
    05 – ERSCHEINUNGSBILD
@@ -654,7 +656,6 @@ function designEinrichten() {
 
 }
 
-
 /* =========================================================
    06 – BACKEND-KOMMUNIKATION
    ========================================================= */
@@ -662,7 +663,8 @@ function designEinrichten() {
 async function apiAnfrage(
   aktion,
   methode = "GET",
-  daten = null
+  daten = null,
+  zeitlimit = 45000
 ) {
 
   const parameter = new URLSearchParams();
@@ -706,6 +708,8 @@ async function apiAnfrage(
 
     }
 
+    if (aktion === "eltern_sicherung_vorgang") parameter.set("vorgangId", daten.vorgangId);
+
     parameter.set(
       "_",
       String(Date.now())
@@ -730,7 +734,7 @@ async function apiAnfrage(
 
   const timeout = setTimeout(
     () => controller.abort(),
-    45000
+    zeitlimit
   );
 
   try {
@@ -764,10 +768,12 @@ async function apiAnfrage(
 
     if (ergebnis.status !== "OK") {
 
-      throw new Error(
+      const fehler = new Error(
         ergebnis.meldung ||
         "Die Anfrage konnte nicht verarbeitet werden."
       );
+      fehler.code = ergebnis.code;
+      throw fehler;
 
     }
 
@@ -778,7 +784,8 @@ async function apiAnfrage(
     if (fehler.name === "AbortError") {
 
       throw new Error(
-        "Zeitüberschreitung. Bitte erneut versuchen."
+        aktion.startsWith("eltern_sicherung") ? "Zeitüberschreitung beim Serverkontakt." :
+          "Zeitüberschreitung. Bitte erneut versuchen."
       );
 
     }
@@ -812,7 +819,6 @@ function zugangsfehlerBehandeln(fehler) {
   return true;
 
 }
-
 
 /* =========================================================
    07 – ANMELDUNG UND SICHERHEIT
@@ -851,7 +857,21 @@ async function anmelden(
 
     Eltern.zeitraum = "heute";
     if (typeof ElternHistorie !== "undefined") ElternHistorie.datum = ElternHistorie.heute();
-    await dashboardAbrufen();
+    let wiederanlauf = false;
+    try {
+      await dashboardAbrufen();
+    } catch (fehler) {
+      const archivGesperrt = fehler.message.startsWith("ARCHIV_UNGEKLAERT:");
+      if (!archivGesperrt && fehler.code !== "WIEDERHERSTELLUNG_OFFEN") throw fehler;
+      const status = await apiAnfrage("eltern_sicherung");
+      if (!status.wiederherstellung && !archivGesperrt) {
+        await dashboardAbrufen();
+      } else {
+        Eltern.daten = null;
+        Eltern.tagesdaten = null;
+        wiederanlauf = true;
+      }
+    }
 
     let gespeichert = true;
 
@@ -872,12 +892,17 @@ async function anmelden(
 
     $("anmeldung").hidden = true;
     $("elternApp").hidden = false;
+    quarantaeneWarnungAktualisieren();
 
     Eltern.geaendert = false;
 
-    seiteAnzeigen("startseite", true);
-
-    allesAnzeigen();
+    if (wiederanlauf) {
+      await seiteAnzeigen("verwaltungsseite", true);
+      $("datenverwaltungDetails").open = true;
+    } else {
+      seiteAnzeigen("startseite", true);
+      allesAnzeigen();
+    }
 
     if (!gespeichert) {
 
@@ -977,7 +1002,6 @@ async function abmelden(erzwungen = false) {
   // Das Erscheinungsbild bleibt erhalten.
 
 }
-
 
 /* =========================================================
    08 – NAVIGATION
@@ -1175,7 +1199,6 @@ async function fachansichtAnzeigen(
 
 }
 
-
 /* =========================================================
    09 – DASHBOARD UND DATENAKTUALISIERUNG
    ========================================================= */
@@ -1258,6 +1281,11 @@ async function dashboardLaden(fachlisteAktualisieren = false) {
     return true;
 
   } catch (fehler) {
+    if (fehler.message.startsWith("ARCHIV_UNGEKLAERT:")) {
+      $("archivStartHinweis").hidden = true;
+      document.querySelector("#startseite .zeituebersicht").hidden = true;
+      if (typeof ElternHistorie !== "undefined") ElternHistorie.zuruecksetzen();
+    }
 
     if (!zugangsfehlerBehandeln(fehler)) {
 
@@ -1290,6 +1318,7 @@ function allesAnzeigen() {
   zeitraumButtonsAktualisieren();
 
   zeitdashboardAnzeigen();
+  archivKonfliktHinweis();
 
   fachKachelnAnzeigen($("fachKacheln"), elternKachelZustand());
 
@@ -1300,7 +1329,6 @@ function allesAnzeigen() {
   elternHistorieAnzeigeAktualisieren();
 
 }
-
 
 /* =========================================================
    10 – ZEITRAUMAUSWAHL
@@ -1390,7 +1418,6 @@ async function zeitraumWaehlen(zeitraum) {
 
 }
 
-
 /* =========================================================
    11 – STATISTIKBALKEN
    ========================================================= */
@@ -1461,14 +1488,779 @@ function statistikBalken(
 
 }
 
-
 /* =========================================================
    12 – ZEITDASHBOARD
    ========================================================= */
 
+let archivAnfrageOffen = false;
+let archivLetzteEntscheidung = null;
+let archivAufklappenBearbeitet = false;
+let archivLadeStand = 0;
+
+function archivKonfliktHinweis() {
+  const anzahl = Eltern.daten?.offeneArchivkonflikte || 0;
+  $("archivStartHinweis").hidden = anzahl === 0;
+  textSetzen("archivStartText", anzahl === 1
+    ? "1 Zeitkonflikt bearbeiten" : anzahl + " Zeitkonflikte bearbeiten");
+}
+
+async function archivVerwaltungLaden(oeffnen = false) {
+  const details = $("datenverwaltungDetails");
+  if (!details.open) return;
+  const stand = ++archivLadeStand;
+  $("archivKonfliktButton").hidden = true;
+  $("archivKonfliktBereich").hidden = true;
+  meldung("archivMeldung", "");
+  try {
+    const daten = await apiAnfrage("eltern_archiv");
+    if (stand !== archivLadeStand || !details.open) return;
+    textSetzen("archivAutomatikStatus", daten.integritaetsfehler
+      ? "Gesperrt" : (daten.automatikAktiv ? "Aktiv" : "Inaktiv"));
+    textSetzen("archivLetzterErfolg", daten.letzterErfolg
+      ? new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })
+        .format(new Date(daten.letzterErfolg)) : "Noch kein Lauf erfasst");
+    textSetzen("archivOffeneKonflikte", String(daten.offeneKonflikte));
+    if (daten.integritaetsfehler) {
+      meldung("archivMeldung", daten.integritaetsfehler, "fehler");
+      return;
+    }
+    $("archivKonfliktButton").hidden = !daten.gruppen.length || oeffnen;
+    $("archivKonfliktBereich").hidden = !oeffnen || !daten.gruppen.length;
+    if (oeffnen) archivKonflikteAnzeigen(daten.gruppen);
+  } catch (fehler) {
+    if (stand === archivLadeStand && details.open) {
+      meldung("archivMeldung", fehler.message, "fehler");
+    }
+  }
+}
+
+function archivZeitTeile(millisekunden) {
+  const sekunden = Math.floor(millisekunden / 1000);
+  return { minuten: Math.floor(sekunden / 60), sekunden: sekunden % 60 };
+}
+
+function archivZeitText(millisekunden) {
+  const { minuten, sekunden } = archivZeitTeile(millisekunden);
+  return minuten + " Min. " + sekunden + " Sek.";
+}
+
+function archivZielMillis(minutenText, sekundenText, bisherMillis) {
+  if (!/^\d+$/.test(minutenText) || !/^\d+$/.test(sekundenText)) return null;
+  const minuten = Number(minutenText);
+  const sekunden = Number(sekundenText);
+  if (sekunden > 59 || minuten > 1440 || (minuten === 1440 && sekunden !== 0)) return null;
+  const vorher = archivZeitTeile(bisherMillis);
+  return minuten === vorher.minuten && sekunden === vorher.sekunden
+    ? bisherMillis : (minuten * 60 + sekunden) * 1000;
+}
+
+function archivZeitEingabe(titel, wert, maximum, gesperrt) {
+  const label = elementErstellen("label", "", titel);
+  const eingabe = document.createElement("input");
+  eingabe.type = "number";
+  eingabe.inputMode = "numeric";
+  eingabe.required = true;
+  eingabe.min = "0";
+  eingabe.max = String(maximum);
+  eingabe.step = "1";
+  eingabe.value = String(wert);
+  eingabe.disabled = gesperrt;
+  eingabe.addEventListener("input", () => eingabe.setCustomValidity(""));
+  label.append(eingabe);
+  return { label, eingabe };
+}
+
+function archivKonflikteAnzeigen(gruppen) {
+  const liste = $("archivKonfliktListe");
+  liste.replaceChildren();
+  const kontrollfelder = new Map();
+  const auswahlButton = $("archivAlleAuswaehlen");
+  const verwerfenButton = $("archivAlleVerwerfen");
+  const ausgewaehlt = () => gruppen.filter(gruppe => kontrollfelder.get(gruppe).checked);
+
+  function sammelaktionenAktualisieren() {
+    const anzahl = ausgewaehlt().length;
+    const alle = anzahl > 0 && anzahl === gruppen.length;
+    auswahlButton.textContent = alle ? "Alle abwählen" : "Alle auswählen";
+    verwerfenButton.disabled = anzahl === 0;
+  }
+
+  auswahlButton.onclick = () => {
+    const markieren = ausgewaehlt().length !== gruppen.length;
+    for (const feld of kontrollfelder.values()) feld.checked = markieren;
+    sammelaktionenAktualisieren();
+  };
+  verwerfenButton.onclick = () => {
+    const auswahl = ausgewaehlt();
+    const frage = auswahl.length === 1
+      ? "Diesen ausgewählten Zeitkonflikt verwerfen?"
+      : "Alle " + auswahl.length + " ausgewählten Zeitkonflikte verwerfen?";
+    if (auswahl.length && window.confirm(frage)) archivEntscheiden("verwerfen", auswahl);
+  };
+
+  for (const gruppe of gruppen) {
+    const [datum, fach, kategorie, modus, bereich] = gruppe.merkmale;
+    const fachName = Eltern.daten?.faecher.find(eintrag => eintrag.id === fach)?.name || fach;
+    const titel = [datumText(datum), fachName, kategorie, {tag:"Tagestraining",frei:"Freies Üben"}[modus],
+      {training:"Training",menue:"Menü",pause:"Pause"}[bereich]].filter(Boolean).join(" · ");
+    const karte = elementErstellen("section", "archiv-konfliktkarte");
+    const ueberschrift = elementErstellen("h3", "", titel);
+    const beschreibung = elementErstellen("p", "kleintext",
+      "Erfasst: " + archivZeitText(gruppe.bisherMillis) +
+      " · Ungeklärt: " + (gruppe.mehrdeutig ? "Mehrdeutig" :
+        archivZeitText(gruppe.ungeklaertMillis)) +
+      " · Buchungen: " + gruppe.anzahlBuchungen);
+    const vorher = archivZeitTeile(gruppe.bisherMillis);
+    const minuten = archivZeitEingabe("Minuten", vorher.minuten, 1440, gruppe.zuordnungMehrdeutig);
+    const sekunden = archivZeitEingabe("Sekunden", vorher.sekunden, 59, gruppe.zuordnungMehrdeutig);
+    const eingabefelder = elementErstellen("fieldset", "archiv-zielzeit");
+    eingabefelder.append(elementErstellen("legend", "", "Korrigierte Gesamtzeit"),
+      minuten.label, sekunden.label);
+    const uebernehmen = elementErstellen("button", "button archiv-uebernehmen", "Zeit übernehmen");
+    uebernehmen.type = "button";
+    uebernehmen.disabled = gruppe.zuordnungMehrdeutig;
+    uebernehmen.onclick = () => {
+      minuten.eingabe.setCustomValidity("");
+      sekunden.eingabe.setCustomValidity("");
+      if (!minuten.eingabe.reportValidity() || !sekunden.eingabe.reportValidity()) return;
+      const zielMillis = archivZielMillis(minuten.eingabe.value, sekunden.eingabe.value, gruppe.bisherMillis);
+      if (zielMillis === null) {
+        sekunden.eingabe.setCustomValidity("Bitte ganze Minuten und Sekunden bis insgesamt 24 Stunden eingeben.");
+        sekunden.eingabe.reportValidity();
+        return;
+      }
+      archivEntscheiden("uebernehmen", [gruppe], zielMillis);
+    };
+    const verwerfen = elementErstellen("button", "button sekundaer", "Verwerfen");
+    verwerfen.type = "button";
+    verwerfen.onclick = () => archivEntscheiden("verwerfen", [gruppe]);
+    const aktionen = elementErstellen("div", "archiv-aktionen");
+    aktionen.append(uebernehmen, verwerfen);
+    const auswahl = document.createElement("input");
+    auswahl.type = "checkbox";
+    auswahl.setAttribute("aria-label", titel + " zum gesammelten Verwerfen auswählen");
+    kontrollfelder.set(gruppe, auswahl);
+    const auswahlText = elementErstellen("label", "archiv-sammelauswahl", " Auswählen");
+    auswahlText.prepend(auswahl);
+    auswahl.onchange = sammelaktionenAktualisieren;
+    karte.append(ueberschrift, beschreibung);
+    if (gruppe.gruende?.includes("NEGATIVE_KORREKTUR")) {
+      karte.append(elementErstellen("p", "kleintext", "Die korrigierte Gesamtzeit liegt unter null."));
+    }
+    if (gruppe.zuordnungMehrdeutig) karte.append(elementErstellen("p", "kleintext", "Zeitgruppe nicht eindeutig."));
+    karte.append(eingabefelder, aktionen, auswahlText);
+    liste.append(karte);
+  }
+  sammelaktionenAktualisieren();
+}
+
+async function archivEntscheiden(aktion, gruppen, zielMillis) {
+  if (archivAnfrageOffen || !gruppen.length) return;
+  const auswahl = gruppen.map(({ key, stand }) => ({ key, stand }));
+  const daten = { aktion, auswahl };
+  if (aktion === "uebernehmen") daten.zielMillis = zielMillis;
+  const signatur = JSON.stringify(daten);
+  if (archivLetzteEntscheidung?.signatur !== signatur) {
+    archivLetzteEntscheidung = { signatur, id: crypto.randomUUID() };
+  }
+  archivAnfrageOffen = true;
+  $("archivKonfliktBereich").inert = true;
+  try {
+    await apiAnfrage("eltern_archiv", "POST", { ...daten, id: archivLetzteEntscheidung.id });
+    archivLetzteEntscheidung = null;
+    await dashboardLaden();
+    await archivVerwaltungLaden(true);
+  } catch (fehler) {
+    if (fehler.message.startsWith("DATENSTAND_VERAENDERT:")) {
+      archivLetzteEntscheidung = null;
+      await archivVerwaltungLaden(true);
+    }
+    meldung("archivMeldung", fehler.message, "fehler");
+  } finally {
+    archivAnfrageOffen = false;
+    $("archivKonfliktBereich").inert = false;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const details = $("datenverwaltungDetails");
+  details.addEventListener("toggle", () => {
+    if (!details.open) {
+      archivAufklappenBearbeitet = false;
+      archivLadeStand++;
+      return;
+    }
+    if (archivAufklappenBearbeitet) return;
+    archivAufklappenBearbeitet = true;
+    archivVerwaltungLaden();
+  });
+  $("archivKonfliktButton").onclick = () => archivVerwaltungLaden(true);
+  $("archivStartHinweis").onclick = async () => {
+    await seiteAnzeigen("verwaltungsseite");
+    if (Eltern.seite !== "verwaltungsseite") return;
+    archivAufklappenBearbeitet = true;
+    details.open = true;
+    $("datenverwaltung").scrollIntoView({ block: "start" });
+    await archivVerwaltungLaden(true);
+  };
+});
+
+let sicherungAnfrageAktiv = false;
+let sicherungAnzahl = 0;
+let sicherungWiederherstellungId = null;
+let sicherungResetOffen = false;
+const sicherungVorgangstitel = {
+  erstellen: ["Datensicherung erstellen", "Der aktuelle Datenstand wird geprüft und gesichert."],
+  importieren: ["Sicherungskopie importieren", "Die ausgewählte Datei wird gelesen und geprüft."],
+  wiederherstellen: ["Datensicherung wiederherstellen", "Eine Vorsicherung wird erstellt und der ausgewählte Datenstand übernommen."],
+  fortsetzen: ["Wiederherstellung fortsetzen", "Der gespeicherte Wiederanlaufzustand wird geprüft."],
+  abbrechen: ["Vorherigen Datenstand zurücksichern", "Die Vorsicherung wird geprüft und zurückgesichert."],
+  reset: ["Lerndaten werden zurückgesetzt", "Der aktuelle Datenstand wird zuerst gesichert und geprüft."],
+};
+const sicherungOffenerVorgangKey = "lerntrainer.sicherung.vorgang." + elternUmgebung.mode;
+let sicherungOffenerVorgang = null;
+try {
+  const gespeichert = JSON.parse(sessionStorage.getItem(sicherungOffenerVorgangKey));
+  if (gespeichert && Object.hasOwn(sicherungVorgangstitel, gespeichert.aktion) &&
+      /^\d{13}\.[a-f\d-]{36}$/i.test(gespeichert.id)) sicherungOffenerVorgang = gespeichert;
+} catch { /* Bei gesperrtem Browserspeicher gilt der Schutz für das aktuelle Dokument. */ }
+
+function sicherungOffenenVorgangSetzen(vorgang) {
+  sicherungOffenerVorgang = vorgang;
+  $("sicherungStatusPruefen").hidden = !vorgang;
+  try {
+    if (vorgang) sessionStorage.setItem(sicherungOffenerVorgangKey, JSON.stringify(vorgang));
+    else sessionStorage.removeItem(sicherungOffenerVorgangKey);
+  } catch { /* Die serverseitige Vorgangs-ID bleibt wirksam. */ }
+}
+
+async function sicherungDialogOeffnen(titel, {
+  text = "", typ = "", bestaetigen, beschreibung = false, details, gefahr = false
+} = {}) {
+  const dialog = $("sicherungDialog");
+  if (dialog.open) return null;
+
+  const eingabe = $("sicherungBeschreibung");
+  const abbrechen = $("sicherungDialogAbbrechen");
+  const ok = $("sicherungDialogBestaetigen");
+  textSetzen("sicherungDialogTitel", titel);
+  meldung("sicherungDialogText", text, typ);
+  const inhalt = $("sicherungDialogDetails");
+  inhalt.replaceChildren(...(details ? [details] : []));
+  inhalt.hidden = !details;
+  $("sicherungBeschreibungFeld").hidden = !beschreibung;
+  eingabe.disabled = !beschreibung;
+  eingabe.value = "";
+  abbrechen.hidden = !bestaetigen;
+  abbrechen.onclick = () => dialog.close("abbrechen");
+  ok.textContent = bestaetigen || "OK";
+  ok.classList.toggle("primaer", !gefahr);
+  ok.classList.toggle("gefahr", gefahr);
+  dialog.returnValue = "abbrechen";
+  const wahl = await new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+    dialog.showModal();
+    (beschreibung ? eingabe : bestaetigen ? abbrechen : ok).focus();
+  });
+  inhalt.replaceChildren();
+  inhalt.hidden = true;
+  if (wahl !== "bestaetigen") return null;
+  return beschreibung ? eingabe.value : true;
+}
+
+function quarantaeneLesen(speicher = localStorage) {
+  const umgebung = { prod: "PROD" }[elternUmgebung.mode];
+  if (!umgebung) throw new Error("Unbekannte Umgebung.");
+  const prefix = "lerntrainer.quarantaene.v1." + elternUmgebung.mode + ".";
+  const eintraege = new Map();
+  const anzahl = { antwort: 0, zeit: 0 };
+  let unlesbar = 0;
+  for (const key of Object.keys(speicher)) {
+    if (!key.startsWith(prefix)) continue;
+    const text = speicher.getItem(key);
+    if (text === null) continue;
+    try {
+      const { umgebung: herkunft, art } = JSON.parse(text);
+      if (herkunft !== umgebung || !["antwort", "zeit"].includes(art)) {
+        unlesbar++;
+        continue;
+      }
+      eintraege.set(key, text);
+      anzahl[art]++;
+    } catch {
+      unlesbar++;
+    }
+  }
+  return { eintraege, anzahl, unlesbar };
+}
+
+function quarantaeneWarnungAktualisieren() {
+  const warnung = $("quarantaeneWarnung");
+  const status = $("quarantaeneStatusAnzahl");
+  const bearbeiten = $("quarantaeneBearbeiten");
+  try {
+    const { eintraege, unlesbar } = quarantaeneLesen();
+    const anzahl = eintraege.size;
+    const warntext = anzahl === 1 ? "1 zurückgewiesene Buchung" : anzahl + " zurückgewiesene Buchungen";
+    textSetzen("quarantaeneWarntext", unlesbar
+      ? (anzahl ? warntext + " · Quarantäne teilweise unlesbar" : "Quarantäne nicht lesbar")
+      : warntext);
+    warnung.hidden = anzahl === 0 && unlesbar === 0;
+    status.textContent = unlesbar ? (anzahl ? "Mind. " + anzahl : "Nicht lesbar") : String(anzahl);
+    status.classList.toggle("quarantaene-auffaellig", anzahl > 0 || unlesbar > 0);
+    bearbeiten.hidden = anzahl === 0;
+  } catch {
+    textSetzen("quarantaeneWarntext", "Zurückgewiesene Buchungen konnten nicht geprüft werden");
+    warnung.hidden = false;
+    status.textContent = "Nicht lesbar";
+    status.classList.add("quarantaene-auffaellig");
+    bearbeiten.hidden = true;
+  }
+}
+
+function quarantaeneVerwerfen(eintraege, speicher = localStorage) {
+  let fehlgeschlagen = false;
+  for (const [key, text] of eintraege) {
+    try {
+      if (speicher.getItem(key) === text) speicher.removeItem(key);
+    } catch {
+      fehlgeschlagen = true;
+    }
+  }
+  const rest = quarantaeneLesen(speicher);
+  if (fehlgeschlagen || [...eintraege].some(([key, text]) => rest.eintraege.get(key) === text)) {
+    throw new Error("Nicht alle ausgewählten Buchungen konnten verworfen werden.");
+  }
+}
+
+async function quarantaeneDialogOeffnen() {
+  const schluessel = Eltern.schluessel;
+  if (!schluessel || $("elternApp").hidden) return;
+  try {
+    const { eintraege, anzahl, unlesbar } = quarantaeneLesen();
+    if (!eintraege.size) {
+      if (unlesbar) throw new Error("Quarantäne unlesbar.");
+      return;
+    }
+    const details = document.createDocumentFragment();
+    const liste = elementErstellen("dl", "quarantaene-anzahl");
+    for (const [art, name] of [["antwort", "Aufgabenbuchungen"], ["zeit", "Zeitbuchungen"]]) {
+      const zeile = elementErstellen("div");
+      zeile.append(elementErstellen("dt", "", name), elementErstellen("dd", "", String(anzahl[art])));
+      liste.append(zeile);
+    }
+    details.append(liste,
+      elementErstellen("p", "", "Diese Buchungen stammen aus einem veralteten Datenstand und müssen verworfen werden."));
+    if (unlesbar) details.append(elementErstellen("p", "meldung fehler",
+      "Weitere Einträge konnten nicht gelesen werden und bleiben gespeichert."));
+    details.append(
+      elementErstellen("p", "meldung erfolg",
+        "Sobald alle zurückgewiesenen Buchungen verworfen sind, verschwindet die Warnmeldung. " +
+        "Lade danach den Lerntrainer neu, damit er mit dem aktuellen Datenstand weiterarbeiten kann."));
+    const bestaetigt = await sicherungDialogOeffnen("Zurückgewiesene Buchungen", {
+      text: "Aufgrund eines veralteten Datenstands konnten folgende Buchungen nicht übernommen werden:",
+      details, bestaetigen: "Verwerfen", gefahr: true
+    });
+    if (bestaetigt && Eltern.schluessel === schluessel && !$("elternApp").hidden) {
+      quarantaeneVerwerfen(eintraege);
+    }
+  } catch {
+    quarantaeneWarnungAktualisieren();
+    await sicherungDialogOeffnen("Quarantäne konnte nicht bearbeitet werden", {
+      text: "Die Buchungen konnten nicht vollständig gelesen oder verworfen werden. " +
+        "Verbliebene Buchungen bleiben in diesem Browser gespeichert.",
+      typ: "fehler"
+    });
+  } finally {
+    quarantaeneWarnungAktualisieren();
+  }
+}
+
+async function sicherungBestaetigen(aktion, titel, text, daten = {}) {
+  if (await sicherungDialogOeffnen(titel, { text, bestaetigen: titel, gefahr: aktion === "reset" })) {
+    await sicherungAnfrage(aktion, { ...daten, bestaetigt: true });
+  }
+}
+
+function sicherungsListeOeffnen(offen) {
+  $("sicherungListe").hidden = !offen;
+  const schalter = $("sicherungListeSchalter");
+  schalter.setAttribute("aria-expanded", String(offen));
+  schalter.textContent = "Datensicherungen " + (offen ? "ausblenden" : "einblenden") +
+    " (" + sicherungAnzahl + ")";
+}
+
+function sicherungExportDateiname(datei, vorsicherung = false, elternZugang = "") {
+  const teile = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(datei.erstelltAm)).map(({ type, value }) => [type, value]));
+  const umgebung = { PROD: "PROD" }[datei.umgebung];
+  const art = vorsicherung ? "Vorsicherung" : datei.art === "automatisch" ? "Automatisch" : "Manuell";
+  let beschreibung = String(datei.beschreibung || "");
+  if (vorsicherung && beschreibung === "Vorsicherung vor Wiederherstellung") beschreibung = "";
+  if (elternZugang) beschreibung = beschreibung.replaceAll(elternZugang, "");
+  beschreibung = beschreibung.normalize("NFC").replace(/[^\p{L}\p{N}-]+/gu, "_")
+    .replace(/^[_-]+|[_-]+$/g, "");
+  beschreibung = Array.from(beschreibung).slice(0, 36).join("").replace(/[_-]+$/g, "");
+  return ["Lerntrainer", `${teile.year}-${teile.month}-${teile.day}`,
+    `${teile.hour}-${teile.minute}-${teile.second}`, umgebung, art,
+    datei.integritaet?.status === "REPARATUR" && "Reparatursicherung",
+    beschreibung, datei.id.replace(/-/g, "").slice(0, 12)].filter(Boolean).join("_") + ".json";
+}
+
+function sicherungExportieren(datei, vorsicherung) {
+  const blob = new Blob([JSON.stringify(datei)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = sicherungExportDateiname(datei, vorsicherung, Eltern.schluessel);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function sicherungExportBestaetigen(datei) {
+  const bestaetigt = await sicherungDialogOeffnen("Sicherungskopie exportieren", {
+    text: "Die ausgewählte Datensicherung wird als Datei auf deinem Gerät gespeichert. " +
+      "Die Datei enthält persönliche Lerndaten und ist nicht verschlüsselt.",
+    bestaetigen: "Exportieren"
+  });
+  if (bestaetigt) {
+    await sicherungAnfrage("export", { id: datei.id, bestaetigt: true }, false, datei.art === "vorsicherung");
+  }
+}
+
+function sicherungSymbol(pfadDaten) {
+  const svgNamensraum = "http://www.w3.org/2000/svg";
+  const symbol = document.createElementNS(svgNamensraum, "svg");
+  symbol.setAttribute("viewBox", "0 0 24 24");
+  symbol.setAttribute("aria-hidden", "true");
+  const pfad = document.createElementNS(svgNamensraum, "path");
+  pfad.setAttribute("d", pfadDaten);
+  symbol.append(pfad);
+  return symbol;
+}
+
+function sicherungPapierkorb(datei, beschriftung) {
+  const knop = elementErstellen("button", "icon-button sicherung-papierkorb");
+  knop.type = "button";
+  knop.title = "Sicherung löschen";
+  knop.setAttribute("aria-label", "Sicherung löschen: " + beschriftung);
+  knop.append(sicherungSymbol("M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"));
+  knop.onclick = () => sicherungBestaetigen("loeschen", "Löschen",
+    "Diese Sicherung wird dauerhaft gelöscht.", { id: datei.id });
+  return knop;
+}
+
+function sicherungenAnzeigen(daten) {
+  const zeit = new Intl.DateTimeFormat("de-DE", {
+    dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin"
+  });
+  const liste = $("sicherungListe");
+  const vorherOffen = new Set([...liste.querySelectorAll("details[open]")].map(e => e.dataset.sicherung));
+  liste.replaceChildren();
+  sicherungAnzahl = daten.dateien.length;
+  textSetzen("sicherungLetzterErfolg", daten.letzterErfolg
+    ? zeit.format(new Date(daten.letzterErfolg)) : "Noch keine Sicherung");
+  meldung("sicherungWarnung", daten.hinweis === "KONFLIKTE"
+    ? "Automatische Sicherung wartet auf Konfliktbehebung."
+    : daten.hinweis ? "Automatische Sicherung fehlgeschlagen. Der nächste Lauf versucht es erneut." : "",
+  "hinweis");
+  $("sicherungWiederanlauf").hidden = !daten.wiederherstellung;
+  sicherungWiederherstellungId = daten.wiederherstellungId || null;
+  sicherungResetOffen = daten.resetOffen === true;
+  $("lerndatenReset").disabled = daten.wiederherstellung;
+  $("sicherungErstellen").disabled = daten.wiederherstellung;
+  $("sicherungImport").disabled = daten.wiederherstellung;
+  textSetzen("sicherungFortsetzen", daten.resetOffen ? "Lerndaten-Reset fortsetzen" : "Wiederherstellung fortsetzen");
+  textSetzen("sicherungAbbrechen", daten.resetOffen ? "Lerndaten-Reset abbrechen" : "Wiederherstellung abbrechen");
+  if (daten.wiederherstellung) {
+    meldung("sicherungMeldung", daten.resetOffen
+      ? "Ein Lerndaten-Reset ist offen. Bitte fortsetzen oder abbrechen."
+      : "Eine Wiederherstellung ist offen. Bitte fortsetzen oder abbrechen.", "hinweis");
+  } else if (sicherungOffenerVorgang) {
+    meldung("sicherungMeldung", "Der letzte Sicherungsvorgang ist noch ungeklärt. Bitte zuerst den Vorgangsstatus prüfen.", "hinweis");
+  }
+  for (const datei of daten.dateien) {
+    const eintrag = elementErstellen("div", "sicherung-eintrag" + (datei.loeschbar ? " sicherung-loeschbar" : ""));
+    const details = elementErstellen("details", "");
+    details.dataset.sicherung = datei.id;
+    details.open = vorherOffen.has(datei.id);
+    const art = datei.importiert ? "Importiert" :
+      ({ automatisch: "Automatisch", manuell: "Manuell", vorsicherung: "Vorsicherung" })[datei.art];
+    const gesund = datei.integritaet.status === "OK";
+    const zusammenfassung = [
+      zeit.format(new Date(datei.erstelltAm)), art, datei.beschreibung,
+      gesund ? "Integrität geprüft" : "Fehlerbehaftete Reparatursicherung"
+    ].filter(Boolean).join(" · ");
+    details.append(elementErstellen("summary", "", zusammenfassung));
+    if (datei.importiert) details.append(elementErstellen("p", "kleintext", "Herkunft " + datei.umgebung));
+    const aktionen = elementErstellen("div", "sicherung-eintrag-aktionen");
+    function button(text, aktion) {
+      const knop = elementErstellen("button", "button sekundaer", text);
+      knop.type = "button";
+      knop.onclick = aktion;
+      aktionen.append(knop);
+      return knop;
+    }
+    const wiederherstellen = button("Wiederherstellen", () => sicherungBestaetigen("wiederherstellen",
+      "Wiederherstellen", "Die aktuellen Lerndaten werden durch diesen Sicherungsstand ersetzt. " +
+      "Vorher wird eine Vorsicherung erstellt. Offene alte Buchungen lassen sich danach nicht erneut senden.",
+      { id: datei.id }));
+    wiederherstellen.disabled = !gesund || daten.wiederherstellung;
+    const exportieren = button("", () => sicherungExportBestaetigen(datei));
+    const downloadSymbol = sicherungSymbol("M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4");
+    downloadSymbol.setAttribute("class", "sicherung-transfer-symbol");
+    exportieren.classList.add("sicherung-transfer");
+    exportieren.append(elementErstellen("span", "", "Sicherungskopie exportieren"), downloadSymbol);
+    details.append(aktionen);
+    eintrag.append(details);
+    if (datei.loeschbar) eintrag.append(sicherungPapierkorb(datei, zusammenfassung));
+    liste.append(eintrag);
+  }
+  sicherungsListeOeffnen(!liste.hidden);
+}
+
+function sicherungStatusDialog(titel, text, typ = "", laeuft = false) {
+  const dialog = $("sicherungDialog");
+  const form = dialog.querySelector("form");
+  const ok = $("sicherungDialogBestaetigen");
+  const symbol = $("sicherungDialogStatus");
+  textSetzen("sicherungDialogTitel", titel);
+  meldung("sicherungDialogText", text, typ);
+  symbol.hidden = !laeuft && typ !== "erfolg";
+  symbol.className = laeuft ? "laeuft" : typ;
+  symbol.textContent = typ === "erfolg" ? "✓" : "";
+  $("sicherungDialogOffenLassen").hidden = !laeuft;
+  $("sicherungBeschreibungFeld").hidden = true;
+  $("sicherungBeschreibung").disabled = true;
+  $("sicherungDialogAbbrechen").hidden = true;
+  $("sicherungDialogDetails").hidden = true;
+  ok.textContent = "OK";
+  ok.classList.remove("gefahr");
+  ok.classList.add("primaer");
+  form.hidden = laeuft;
+  ok.disabled = laeuft;
+  dialog.oncancel = form.onsubmit = laeuft ? event => event.preventDefault() : null;
+  if (!dialog.open) dialog.showModal();
+  if (laeuft) return;
+  ok.focus();
+  return new Promise(resolve => dialog.addEventListener("close", () => {
+    symbol.hidden = true;
+    resolve();
+  }, { once: true }));
+}
+
+async function sicherungVorgangPruefen(id) {
+  sicherungStatusDialog("Serverstatus wird überprüft",
+    "Die Antwort ist ausgeblieben. Der tatsächliche Vorgangsstatus wird abgefragt.", "hinweis", true);
+  for (const pause of [0, 2500, 5000, 10000, 20000]) {
+    if (pause) await new Promise(resolve => setTimeout(resolve, pause));
+    try {
+      const { vorgang } = await apiAnfrage("eltern_sicherung_vorgang", "GET", { vorgangId: id }, 8000);
+      if (["ABGESCHLOSSEN", "FEHLER", "OFFEN"].includes(vorgang?.status)) return vorgang;
+      if (vorgang?.status === "IN_BEARBEITUNG") {
+        meldung("sicherungDialogText", "Der Server hat den Vorgang angenommen und ist beschäftigt. Der Abschluss wird weiter überprüft.", "hinweis");
+      }
+    } catch (fehler) {
+      if (fehler.zugangVerweigert) break;
+    }
+  }
+  return { status: "UNGEKLAERT" };
+}
+
+async function sicherungVorgangAusfuehren(aktion, daten, erneutPruefen = false) {
+  if (sicherungAnfrageAktiv || $("sicherungDialog").open) return;
+  if (sicherungOffenerVorgang && !erneutPruefen) {
+    meldung("sicherungMeldung", "Bitte zuerst den offenen Vorgangsstatus prüfen.", "hinweis");
+    return;
+  }
+  let offen = sicherungOffenerVorgang;
+  if (erneutPruefen && !offen) return;
+  if (!offen) offen = { id: Date.now() + "." + crypto.randomUUID(), aktion };
+  const bereich = $("sicherungVerwaltung");
+  sicherungAnfrageAktiv = true;
+  bereich.inert = true;
+  meldung("sicherungMeldung", "");
+  const titelAktion = aktion === "fortsetzen" && sicherungResetOffen ? "reset" : aktion;
+  sicherungStatusDialog(...sicherungVorgangstitel[titelAktion], "", true);
+  let ergebnis;
+  try {
+    if (!erneutPruefen) {
+      try {
+        if (aktion === "importieren") daten = { datei: await sicherungsdateiLesen(daten.datei) };
+      } catch (fehler) {
+        ergebnis = { status: "FEHLER", meldung: fehler.message };
+      }
+      if (!ergebnis) {
+        sicherungOffenenVorgangSetzen(offen);
+        try {
+          const antwort = await apiAnfrage("eltern_sicherung_" + aktion, "POST", {
+            ...daten, vorgangId: offen.id,
+            ...(["fortsetzen", "abbrechen"].includes(aktion) && { wiederherstellungId: sicherungWiederherstellungId })
+          });
+          ergebnis = antwort.vorgang;
+        } catch (fehler) {
+          if (fehler.code === "DATENSTAND_VERALTET" || fehler.code === "VORGANG_ABGEWIESEN" || fehler.zugangVerweigert) {
+            ergebnis = { status: "FEHLER", meldung: fehler.code === "DATENSTAND_VERALTET"
+              ? "Der Datenstand wurde geändert. Bitte die Elternzentrale neu öffnen." : fehler.message };
+          }
+        }
+      }
+    }
+    if (!["ABGESCHLOSSEN", "FEHLER", "OFFEN"].includes(ergebnis?.status)) {
+      ergebnis = await sicherungVorgangPruefen(offen.id);
+    }
+    const abgelaufen = ergebnis.status === "UNGEKLAERT" &&
+      Date.now() - Number(offen.id.split(".")[0]) > 30 * 60 * 1000;
+    if (ergebnis.status !== "UNGEKLAERT" || abgelaufen) sicherungOffenenVorgangSetzen(null);
+    if (!ergebnis.neuLaden) {
+      try { sicherungenAnzeigen(await apiAnfrage("eltern_sicherung", "GET", {}, 8000)); } catch {}
+    }
+    if (ergebnis.status === "ABGESCHLOSSEN") {
+      const reparatur = ergebnis.reparatur;
+      const titel = ergebnis.rueckgesichert ? "Vorheriger Datenstand zurückgesichert"
+        : ergebnis.reset ? "Lerndaten erfolgreich zurückgesetzt" : ergebnis.neuLaden
+        ? "Wiederherstellung abgeschlossen" : aktion === "importieren"
+          ? (ergebnis.bereitsImportiert ? "Sicherung bereits importiert" : "Sicherungskopie importiert")
+          : (reparatur ? "Reparatursicherung gespeichert" : "Datensicherung erstellt");
+      const text = reparatur ? (ergebnis.rueckgesichert
+        ? "Die ursprünglichen Datenfehler bestehen weiterhin."
+        : "Für eine reguläre Wiederherstellung ist diese Sicherung gesperrt.")
+        : ergebnis.neuLaden ? "Nach OK wird die Elternzentrale neu geladen."
+        : aktion === "importieren" ? "Die aktuellen Lerndaten sind unverändert." : "Der Vorgang ist abgeschlossen.";
+      await sicherungStatusDialog(titel, text, reparatur ? "hinweis" : "erfolg");
+      if (ergebnis.neuLaden) {
+        if (typeof ElternHistorie !== "undefined") ElternHistorie.zuruecksetzen();
+        window.location.reload();
+      }
+    } else if (ergebnis.status === "FEHLER") {
+      await sicherungStatusDialog(aktion === "reset" ? "Lerndaten-Reset fehlgeschlagen"
+        : "Sicherungsvorgang fehlgeschlagen", ergebnis.meldung, "fehler");
+      if (ergebnis.zeitkonflikte) await archivVerwaltungLaden(true);
+    } else if (ergebnis.status === "OFFEN") {
+      await sicherungStatusDialog(ergebnis.reset ? "Lerndaten-Reset ist offen" : "Wiederherstellung ist offen",
+        "In der Datenverwaltung kannst du den Vorgang fortsetzen oder den vorherigen Datenstand zurücksichern.", "hinweis");
+    } else {
+      const hinweis = abgelaufen ? "Prüfe die Sicherungsliste und den Datenstand, bevor du einen neuen Vorgang startest."
+        : "Der Vorgang wurde nicht erneut gesendet. Prüfe den Vorgangsstatus später in der Datenverwaltung.";
+      await sicherungStatusDialog("Vorgangsausgang ungeklärt", hinweis, "hinweis");
+    }
+  } finally {
+    sicherungAnfrageAktiv = false;
+    bereich.inert = false;
+  }
+}
+
+async function sicherungAnfrage(aktion, daten = {}, leise = false, exportVorsicherung = false) {
+  if (Object.hasOwn(sicherungVorgangstitel, aktion)) return sicherungVorgangAusfuehren(aktion, daten);
+  if (sicherungAnfrageAktiv || $("sicherungDialog").open) return;
+  const bereich = $("sicherungVerwaltung");
+  sicherungAnfrageAktiv = true;
+  bereich.inert = true;
+  meldung("sicherungMeldung", "");
+  try {
+    const antwort = await apiAnfrage(aktion ? "eltern_sicherung_" + aktion : "eltern_sicherung",
+      aktion ? "POST" : "GET", daten);
+    if (antwort.datei) sicherungExportieren(antwort.datei, exportVorsicherung);
+    if (antwort.dateien) sicherungenAnzeigen(antwort);
+    if (aktion === "loeschen") {
+      await sicherungDialogOeffnen("Sicherung gelöscht");
+    }
+  } catch (fehler) {
+    if (!leise) {
+      await sicherungDialogOeffnen("Sicherungsvorgang fehlgeschlagen",
+        { text: fehler.message, typ: "fehler" });
+    } else {
+      meldung("sicherungMeldung", fehler.message, "fehler");
+    }
+  } finally {
+    sicherungAnfrageAktiv = false;
+    bereich.inert = false;
+  }
+}
+
+async function sicherungsdateiLesen(datei) {
+  try {
+    return JSON.parse(await datei.text());
+  } catch (fehler) {
+    if (fehler instanceof SyntaxError) throw new Error("Die Datei enthält kein gültiges JSON.");
+    throw fehler;
+  }
+}
+
+async function sicherungDateiImportieren(datei) {
+  if (await sicherungDialogOeffnen("Sicherungskopie importieren", {
+    text: datei.name, bestaetigen: "Importieren"
+  })) {
+    await sicherungAnfrage("importieren", { datei });
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const quarantaeneOeffnen = () => {
+    quarantaeneWarnungAktualisieren();
+    return quarantaeneDialogOeffnen();
+  };
+  $("quarantaeneWarnung").onclick = quarantaeneOeffnen;
+  $("quarantaeneBearbeiten").onclick = quarantaeneOeffnen;
+  const datenverwaltung = $("datenverwaltungDetails");
+  datenverwaltung.addEventListener("toggle", () => {
+    if (datenverwaltung.open) quarantaeneWarnungAktualisieren();
+  });
+  window.addEventListener("storage", event => {
+    if (event.key === null || event.key.startsWith("lerntrainer.quarantaene.v1.")) {
+      quarantaeneWarnungAktualisieren();
+    }
+  });
+  window.addEventListener("pageshow", quarantaeneWarnungAktualisieren);
+  window.addEventListener("focus", quarantaeneWarnungAktualisieren);
+  window.addEventListener("lerntrainer-datenstand-veraltet", event =>
+    meldung("appMeldung", event.detail, "fehler"));
+  if (!window.LerntrainerServer?.api) return;
+  $("sicherungNichtAktiv").hidden = true;
+  $("sicherungVerwaltung").hidden = false;
+  $("sicherungStatusPruefen").hidden = !sicherungOffenerVorgang;
+  $("sicherungStatusPruefen").onclick = () => {
+    if (sicherungOffenerVorgang) sicherungVorgangAusfuehren(sicherungOffenerVorgang.aktion, {}, true);
+  };
+  datenverwaltung.addEventListener("toggle", () => {
+    if (datenverwaltung.open) sicherungAnfrage();
+    else sicherungsListeOeffnen(false);
+  });
+  window.addEventListener("lerntrainer-sicherungsstatus", () => {
+    if (datenverwaltung.open && Eltern.schluessel && Eltern.seite === "verwaltungsseite") {
+      sicherungAnfrage(null, {}, true);
+    }
+  });
+  $("sicherungListeSchalter").onclick = () => sicherungsListeOeffnen($("sicherungListe").hidden);
+  $("sicherungErstellen").onclick = async () => {
+    const beschreibung = await sicherungDialogOeffnen("Datensicherung erstellen", {
+      beschreibung: true, bestaetigen: "Erstellen"
+    });
+    if (beschreibung !== null) await sicherungAnfrage("erstellen", { beschreibung });
+  };
+  $("sicherungImport").onclick = () => $("sicherungDatei").click();
+  $("sicherungDatei").onchange = async event => {
+    const [datei] = event.target.files;
+    event.target.value = "";
+    if (datei) await sicherungDateiImportieren(datei);
+  };
+  $("sicherungFortsetzen").onclick = () => sicherungAnfrage("fortsetzen");
+  $("sicherungAbbrechen").onclick = () => sicherungBestaetigen("abbrechen", $("sicherungAbbrechen").textContent,
+    "Der Datenstand aus der Vorsicherung wird wiederhergestellt.");
+  $("lerndatenReset").onclick = () => sicherungBestaetigen("reset", "Lerndaten zurücksetzen",
+    "Alle bisherigen Lerndaten und der Goldbestand werden zurückgesetzt. Einstellungen bleiben erhalten. " +
+    "Vor dem Zurücksetzen wird eine Sicherung erstellt. Beende vorher laufende Trainings und warte, bis offene Buchungen übertragen sind.");
+});
+
 function zeitdashboardAnzeigen() {
 
   const zeiten = Eltern.daten.zeiten;
+  document.querySelector("#startseite .zeituebersicht").hidden = false;
+  $("archivZeitHinweis").hidden = !zeiten.datenstatus?.moeglicherweiseUnvollstaendig;
 
   textSetzen(
     "overallTime",
@@ -1578,7 +2370,6 @@ function zeitdashboardAnzeigen() {
 
 }
 
-
 /* =========================================================
    13 – SCHULFACHÜBERSICHT
    ========================================================= */
@@ -1586,7 +2377,6 @@ function zeitdashboardAnzeigen() {
 // ---------------------------------------------------------
 // 13.1 – Fachkacheln
 // ---------------------------------------------------------
-
 
 function fachKachelnAnzeigen(
   container = $("fachKacheln"),
@@ -1644,8 +2434,7 @@ function fachKachelnAnzeigen(
       )
     );
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        Tagesziele innerhalb der Schulfachkachel
        --------------------------------------------------- */
 
@@ -1674,8 +2463,7 @@ function fachKachelnAnzeigen(
 
     }
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        Fachnavigation
        --------------------------------------------------- */
 
@@ -1697,7 +2485,6 @@ function fachKachelnAnzeigen(
   });
 
 }
-
 
 /* =====================================================
    13.1.1 – SCHULFACHKACHELN TESTEN
@@ -1742,8 +2529,7 @@ function elternFachKachelnTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      01 – ISOLIERTE TESTUMGEBUNG
      --------------------------------------------------- */
 
@@ -1876,8 +2662,7 @@ function elternFachKachelnTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      02 – GRUNDFUNKTIONEN
      --------------------------------------------------- */
 
@@ -1951,8 +2736,7 @@ function elternFachKachelnTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      03 – TAGESZIELINTEGRATION
      --------------------------------------------------- */
 
@@ -2021,8 +2805,7 @@ function elternFachKachelnTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      04 – HISTORISCHE ZEITRAEUME
      --------------------------------------------------- */
 
@@ -2056,8 +2839,7 @@ function elternFachKachelnTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      05 – WEITERE SCHULFAECHER
      --------------------------------------------------- */
 
@@ -2104,8 +2886,7 @@ function elternFachKachelnTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      06 – NAVIGATION UND AKTUALISIERUNG
      --------------------------------------------------- */
 
@@ -2186,8 +2967,7 @@ function elternFachKachelnTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      07 – DATENSICHERHEIT
      --------------------------------------------------- */
 
@@ -2228,8 +3008,7 @@ function elternFachKachelnTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      08 – GESAMTERGEBNIS
      --------------------------------------------------- */
 
@@ -2264,8 +3043,6 @@ function elternFachKachelnTesten() {
   return {bestanden, gesamt};
 
 }
-
-
 
 // ---------------------------------------------------------
 // 13.2 – Fachdetails
@@ -2369,7 +3146,6 @@ function fachAnzeigen() {
   }
 
 }
-
 
 /* =========================================================
    14 – LEISTUNGSSTATISTIK
@@ -2590,7 +3366,6 @@ function matheStatistikAnzeigen() {
 
 }
 
-
 /* =========================================================
    15 – SCHWÄCHENANALYSE
    ========================================================= */
@@ -2687,10 +3462,257 @@ function schwaechenAnzeigen() {
 
 }
 
-
 /* =========================================================
    16 – FACHBEZOGENE EINSTELLUNGEN
    ========================================================= */
+
+function rechenartZahlenfeld(def, wert, regel, beiAenderung) {
+  const zeile = elementErstellen("div", "rechenart-zahlenzeile");
+  const label = elementErstellen("label", "einstellung-name", def.name);
+  const input = document.createElement("input");
+  input.id = "config_" + def.key;
+  input.dataset.config = def.key;
+  input.type = "number";
+  input.inputMode = "numeric";
+  input.min = regel[0];
+  input.max = regel[1];
+  input.step = 1;
+  input.required = true;
+  input.value = wert;
+  label.htmlFor = input.id;
+  const gruppe = elementErstellen("div", "rechenart-zahlen");
+  const minus = elementErstellen("button", "button sekundaer", "−");
+  const plus = elementErstellen("button", "button sekundaer", "+");
+  let [min, max] = regel;
+
+  const lesen = () => input.value === "" ? NaN : Number(input.value);
+  for (const [button, richtung, text] of [[minus, -1, "verringern"], [plus, 1, "erhöhen"]]) {
+    button.type = "button";
+    button.setAttribute("aria-label", def.name + " " + text);
+    button.addEventListener("click", () => {
+      if (input.disabled || Eltern.beschaeftigt) return;
+      const zahl = Number.isInteger(lesen()) ? lesen() : wert;
+      input.value = Math.max(min, Math.min(max, zahl + richtung * def.schritt));
+      beiAenderung();
+    });
+  }
+  input.addEventListener("input", beiAenderung);
+  gruppe.append(minus, input, plus);
+  zeile.append(label, gruppe);
+
+  return {
+    zeile, lesen, regel,
+    pruefen(untergrenze, obergrenze) {
+      min = untergrenze;
+      max = obergrenze;
+      const zahl = lesen();
+      const gueltig = Number.isInteger(zahl) && zahl >= min && zahl <= max;
+      input.setAttribute("aria-invalid", String(!gueltig));
+      minus.disabled = gueltig && zahl <= min;
+      plus.disabled = gueltig && zahl >= max;
+      return gueltig;
+    }
+  };
+}
+
+function rechenartSchalter(key, name, wert, beiAenderung) {
+  const schalter = elementErstellen("label", "schalter");
+  const input = document.createElement("input");
+  input.id = "config_" + key;
+  input.dataset.config = key;
+  input.type = "checkbox";
+  input.checked = wert === true;
+  input.setAttribute("aria-label", name);
+  input.addEventListener("input", beiAenderung);
+  const regler = elementErstellen("span", "schalter-regler");
+  regler.setAttribute("aria-hidden", "true");
+  schalter.append(input, regler);
+  return { schalter, input };
+}
+
+function rechenartFelderAnzeigen(art, config, regeln, inhalt, beiAenderung, zusammenfassung) {
+  const felder = art.felder.map(def => {
+    if (!Array.isArray(regeln[def.key])) return null;
+    const feld = rechenartZahlenfeld(def, config[def.key], regeln[def.key], () => {
+      zusammenfassungAktualisieren();
+      beiAenderung();
+    });
+    inhalt.append(feld.zeile);
+    return feld;
+  });
+  if (felder.some(feld => !feld)) {
+    leertext(inhalt, "Weitere Einstellungen sind nach Aktualisierung des Backends verfügbar.");
+  }
+  function zusammenfassungAktualisieren() {
+    const werte = felder.map(feld => feld?.lesen());
+    const gueltig = felder.map((feld, index) => {
+      if (!feld) return true;
+      const [min, max] = feld.regel;
+      const nachbar = werte[1 - index];
+      const grenzenKoppeln = art.aufsteigend && Number.isInteger(nachbar) && nachbar >= min && nachbar <= max;
+      return feld.pruefen(grenzenKoppeln && index === 1 ? nachbar : min,
+        grenzenKoppeln && index === 0 ? nachbar : max);
+    });
+    if (gueltig.every(Boolean)) zusammenfassung?.(werte);
+  }
+  zusammenfassungAktualisieren();
+  return zusammenfassungAktualisieren;
+}
+
+function rechenartAbschnitt(art, config, regeln, beiAenderung = einstellungenAenderungsstatusAktualisieren) {
+  const gruppe = elementErstellen("div", "rechenart-gruppe");
+  const details = elementErstellen("details", "eltern-klappbereich rechenart-details");
+  const summary = document.createElement("summary");
+  const titel = elementErstellen("span", "rechenart-titel");
+  const name = elementErstellen("span", "einstellung-name", art.name);
+  const anzeige = elementErstellen("span", "rechenart-werte");
+  titel.append(name, anzeige);
+  summary.append(titel);
+  const inhalt = elementErstellen("div", "rechenart-felder");
+  const { schalter } = rechenartSchalter(
+    art.key, art.schalterText || art.name + " im Tagestraining", config[art.key], beiAenderung
+  );
+  schalter.className += " rechenart-schalter";
+
+  const zusammenfassungAktualisieren = rechenartFelderAnzeigen(art, config, regeln, inhalt, beiAenderung,
+    werte => { if (art.zusammenfassung) anzeige.textContent = art.zusammenfassung(werte); });
+  // Als Geschwisterelement kann der Schalter das Aufklappen nicht auslösen.
+  details.append(summary, inhalt);
+  gruppe.append(details, schalter);
+  return { gruppe, inhalt, anzeige, zusammenfassungAktualisieren };
+}
+
+function platzhalterPositionRegler(wert, beiAenderung) {
+  const block = elementErstellen("div", "platzhalter-position");
+  const label = elementErstellen("label", "einstellung-name", "Platzhalterposition");
+  const input = document.createElement("input");
+  input.id = "config_Platzhalter_Position";
+  input.dataset.config = "Platzhalter_Position";
+  input.type = "range";
+  input.min = 0;
+  input.max = 100;
+  input.step = 5;
+  input.value = wert;
+  label.htmlFor = input.id;
+
+  const beispiele = elementErstellen("div", "platzhalter-beispiele");
+  const anzeigen = ["? + 15 = 40", "25 + ? = 40"].map(text => {
+    const beispiel = elementErstellen("div");
+    const anteil = elementErstellen("strong");
+    beispiel.append(elementErstellen("span", "", text), anteil);
+    beispiele.append(beispiel);
+    return anteil;
+  });
+
+  function prozentAktualisieren() {
+    const hinten = Number(input.value);
+    anzeigen[0].textContent = 100 - hinten + " %";
+    anzeigen[1].textContent = hinten + " %";
+    input.setAttribute("aria-valuetext", (100 - hinten) + " Prozent vorne, " + hinten + " Prozent hinten");
+  }
+  input.addEventListener("input", () => {
+    prozentAktualisieren();
+    beiAenderung();
+  });
+  prozentAktualisieren();
+  block.append(label, beispiele, input);
+  return block;
+}
+
+function platzhalterEinstellungenAnzeigen(container, config, regeln) {
+  const { gruppe, inhalt, anzeige } = rechenartAbschnitt({
+    key: Platzhalter.typ, name: "Platzhalteraufgaben", felder: []
+  }, config, regeln);
+  const unterbereiche = elementErstellen("div", "platzhalter-unterbereiche");
+  const zusammenfassungAktualisieren = () => {
+    const aktiv = PLATZHALTER_EINSTELLUNGEN.filter(art => $("config_" + art.key)?.checked).length;
+    anzeige.textContent = aktiv
+      ? aktiv + " von " + PLATZHALTER_EINSTELLUNGEN.length + " Unterkategorien aktiv"
+      : "Keine Unterkategorie aktiv";
+  };
+  const geaendert = () => {
+    zusammenfassungAktualisieren();
+    einstellungenAenderungsstatusAktualisieren();
+  };
+  inhalt.append(platzhalterPositionRegler(config.Platzhalter_Position, geaendert), unterbereiche);
+  for (const art of PLATZHALTER_EINSTELLUNGEN) {
+    const untergruppe = elementErstellen("section", "rechenart-gruppe platzhalter-untergruppe");
+    const kopf = elementErstellen("div", "platzhalter-unterkopf");
+    const titel = elementErstellen("h3", "einstellung-name", art.name);
+    const { schalter } = rechenartSchalter(art.key, art.schalterText, config[art.key], geaendert);
+    schalter.className += " rechenart-schalter";
+    kopf.append(titel, schalter);
+    const felder = elementErstellen("div", "rechenart-felder");
+    rechenartFelderAnzeigen(art, config, regeln, felder, geaendert);
+    untergruppe.append(kopf, felder);
+    unterbereiche.append(untergruppe);
+  }
+  container.append(gruppe);
+  zusammenfassungAktualisieren();
+}
+
+function rundenEinstellungenAnzeigen(container, config, regeln) {
+  const werte = { ...config };
+  const hinweis = elementErstellen("p", "kleintext",
+    "Aktiviere eine Rundungsstelle, die in den Zahlenraum passt.");
+  const abschnitt = rechenartAbschnitt({
+    key: Runden.typ, name: "Runden", felder: [RUNDEN_ZAHLENRAUM],
+    zusammenfassung([max]) {
+      const passende = Runden.passendeStellen({ ...werte, Runden_Zahlenraum: max });
+      hinweis.hidden = passende.length > 0;
+      if (!Number.isInteger(max)) return "Zahlenraum nicht verfügbar";
+      return "Bis " + max.toLocaleString("de-DE") + " · " +
+        (passende.length ? passende.map(stelle => stelle.name).join(", ") : "Keine passende Rundungsstelle");
+    }
+  }, config, regeln);
+  for (const { name } of Runden.stellen) {
+    const key = Runden.schluessel(name);
+    const text = "Auf " + name + " runden";
+    const { schalter, input } = rechenartSchalter(key, text, werte[key], () => {
+      werte[key] = input.checked;
+      abschnitt.zusammenfassungAktualisieren();
+      einstellungenAenderungsstatusAktualisieren();
+    });
+    const zeile = elementErstellen("div", "rechenart-zahlenzeile");
+    const label = elementErstellen("label", "einstellung-name", text);
+    label.htmlFor = input.id;
+    const feld = elementErstellen("div", "rechenart-zahlen runden-stellenwahl");
+    feld.append(schalter);
+    zeile.append(label, feld);
+    abschnitt.inhalt.append(zeile);
+  }
+  abschnitt.inhalt.append(hinweis);
+  container.append(abschnitt.gruppe);
+}
+
+function rechenartenAnzeigen(config, regeln) {
+  const container = $("einstellungenRechenarten");
+  for (const art of RECHENARTEN_EINSTELLUNGEN) {
+    container.append(rechenartAbschnitt(art, config, regeln).gruppe);
+  }
+  if (regeln[Platzhalter.typ]) platzhalterEinstellungenAnzeigen(container, config, regeln);
+  if (regeln[Runden.typ]) rundenEinstellungenAnzeigen(container, config, regeln);
+}
+
+function goldEinstellungenAnzeigen(config, regeln) {
+  const container = $("einstellungenGold");
+  const felder = EINSTELLUNGEN.filter(def => def.gruppe === "Gold");
+  for (const bereich of ["Tagestraining", "Freies Üben"]) {
+    const abschnitt = elementErstellen("section", "gold-einstellungsbereich");
+    abschnitt.append(elementErstellen("h3", "einstellung-name", bereich));
+    for (const def of felder.filter(feld => (feld.goldBereich || "Tagestraining") === bereich)) {
+      const regel = regeln[def.key];
+      if (!Array.isArray(regel)) continue;
+      const feld = rechenartZahlenfeld({ ...def, schritt: 1 }, config[def.key], regel, () => {
+        feld.pruefen(...regel);
+        einstellungenAenderungsstatusAktualisieren();
+      });
+      feld.pruefen(...regel);
+      abschnitt.append(feld.zeile);
+    }
+    container.append(abschnitt);
+  }
+}
 
 // ---------------------------------------------------------
 // 16.1 – Einstellungen erzeugen
@@ -2714,6 +3736,7 @@ function einstellungenAnzeigen() {
   });
 
   EINSTELLUNGEN.forEach(def => {
+    if (def.gruppe === "Rechenarten" || def.gruppe === "Gold" || (def.optional && !regeln[def.key])) return;
 
     const container = $(
       "einstellungen" + def.gruppe
@@ -2795,7 +3818,7 @@ function einstellungenAnzeigen() {
 
       input.min = regel[0];
       input.max = regel[1];
-      input.step = 1;
+      input.step = def.schritt || 1;
       input.required = true;
 
       input.type =
@@ -2807,6 +3830,8 @@ function einstellungenAnzeigen() {
 
       if (def.typ === "regler") {
 
+        const auswahlText = () => (100 - Number(input.value)) + " % aktivierte Rechenarten · " +
+          input.value + " % alle Rechenarten";
         const einheit =
           def.einheit
             ? " " + def.einheit
@@ -2814,8 +3839,8 @@ function einstellungenAnzeigen() {
 
         const anzeige = elementErstellen(
           "span",
-          "einstellung-wert",
-          input.value + einheit
+          def.auswahl ? "aufgabenauswahl-wert" : "einstellung-wert",
+          def.auswahl ? auswahlText() : input.value + einheit
         );
 
         kopf.appendChild(anzeige);
@@ -2844,14 +3869,15 @@ function einstellungenAnzeigen() {
           )
         );
 
-        eintrag.appendChild(grenzen);
+        if (def.auswahl) input.setAttribute("aria-valuetext", auswahlText());
+        else eintrag.appendChild(grenzen);
 
         input.addEventListener(
           "input",
           () => {
 
-            anzeige.textContent =
-              input.value + einheit;
+            anzeige.textContent = def.auswahl ? auswahlText() : input.value + einheit;
+            if (def.auswahl) input.setAttribute("aria-valuetext", auswahlText());
 
           }
         );
@@ -2893,12 +3919,13 @@ function einstellungenAnzeigen() {
 
   });
 
-    elternLernzeitzielAnzeigen();
+  rechenartenAnzeigen(config, regeln);
+  goldEinstellungenAnzeigen(config, regeln);
+  elternLernzeitzielAnzeigen();
 
   gewichtungAktualisieren();
 
 }
-
 
 // ---------------------------------------------------------
 // 16.2 – Gewichtung prüfen
@@ -2967,7 +3994,6 @@ function gewichtungAktualisieren() {
 
 }
 
-
 // ---------------------------------------------------------
 // 16.3 – Einstellungen lesen und validieren
 // ---------------------------------------------------------
@@ -2984,6 +4010,7 @@ function einstellungenLesen() {
       "config_" + def.key
     );
 
+    if (!input && def.optional && !regeln[def.key]) return;
     if (!input) {
 
       throw new Error(
@@ -3008,7 +4035,8 @@ function einstellungenLesen() {
         input.value === "" ||
         !Number.isInteger(wert) ||
         wert < regel[0] ||
-        wert > regel[1]
+        wert > regel[1] ||
+        (def.auswahl && wert % def.schritt !== 0)
       ) {
 
         throw new Error(
@@ -3023,20 +4051,15 @@ function einstellungenLesen() {
 
   });
 
-  const aktiv = [
-
-    daten.Addition,
-    daten.Subtraktion,
-    daten.Multiplikation,
-    daten.Division,
-    daten.Division_mit_Rest
-
-  ].some(Boolean);
+  const aktiv = (daten.Aufgabenauswahl_Tag === 100 && daten.Aufgabenauswahl_Frei === 100) ||
+    RECHENARTEN_EINSTELLUNGEN.some(art => daten[art.key] === true) ||
+    Platzhalter.verfuegbar("tag", daten).length > 0 || Runden.verfuegbar("tag", daten);
 
   if (!aktiv) {
+    if (daten[Runden.typ] === true) throw new Error("Für Runden ist keine passende Rundungsstelle aktiviert.");
 
     throw new Error(
-      "Mindestens eine Rechenart muss aktiv bleiben."
+      "Mindestens eine Rechenart muss aktiv bleiben, wenn ein Regler unter 100 % steht."
     );
 
   }
@@ -3052,6 +4075,13 @@ function einstellungenLesen() {
 
   }
 
+  if (daten.Platzhalter_Einmaleins_Min > daten.Platzhalter_Einmaleins_Max) {
+    throw new Error("Bei Platzhalteraufgaben darf das Einmaleins-Minimum nicht größer als das Maximum sein.");
+  }
+  if (regeln.Platzhalter_Position && !Platzhalter.positionGueltig(daten.Platzhalter_Position)) {
+    throw new Error("Platzhalterposition muss ein Vielfaches von 5 % sein.");
+  }
+
   if (gewichtungAktualisieren() !== 100) {
 
     throw new Error(
@@ -3063,7 +4093,6 @@ function einstellungenLesen() {
     return elternLernzeitzielLesen(daten);
 
 }
-
 
 // ---------------------------------------------------------
 // 16.4 – Einstellungen speichern
@@ -3186,7 +4215,6 @@ async function einstellungenSpeichern() {
 
 }
 
-
 /* =========================================================
    17 – ALLGEMEINE VERWALTUNG
    ========================================================= */
@@ -3219,7 +4247,6 @@ function verwaltungAnzeigen() {
   verwaltungsreglerAktualisieren();
 
 }
-
 
 // ---------------------------------------------------------
 // 17.2 – Gemeinsamer Verwaltungsregler
@@ -3371,8 +4398,7 @@ function verwaltungsreglerErstellen(
   let gespeicherterWert = null;
   let speichert = false;
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Lokale Statusmeldung
   // -------------------------------------------------------
 
@@ -3387,8 +4413,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Wert validieren
   // -------------------------------------------------------
 
@@ -3406,8 +4431,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Ungespeicherte Änderung erkennen
   // -------------------------------------------------------
 
@@ -3424,8 +4448,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Anzeige und Bedienbarkeit aktualisieren
   // -------------------------------------------------------
 
@@ -3475,8 +4498,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Serverwert übernehmen
   // -------------------------------------------------------
 
@@ -3540,8 +4562,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Nicht gespeicherte Änderungen verwerfen
   // -------------------------------------------------------
 
@@ -3555,8 +4576,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Zustand bei Abmeldung zurücksetzen
   // -------------------------------------------------------
 
@@ -3573,8 +4593,7 @@ function verwaltungsreglerErstellen(
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Regler bedienen
   // -------------------------------------------------------
 
@@ -3599,8 +4618,7 @@ function verwaltungsreglerErstellen(
     }
   );
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Einzelne Einstellung speichern
   // -------------------------------------------------------
 
@@ -3713,8 +4731,7 @@ function verwaltungsreglerErstellen(
   }
   speichern.addEventListener("click", speichernAusfuehren);
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // Karte einfügen und registrieren
   // -------------------------------------------------------
 
@@ -3745,7 +4762,6 @@ function verwaltungsreglerErstellen(
 
 }
 
-
 // ---------------------------------------------------------
 // 17.3 – Alle Verwaltungsregler aktualisieren
 // ---------------------------------------------------------
@@ -3759,7 +4775,6 @@ function verwaltungsreglerAktualisieren() {
   );
 
 }
-
 
 // ---------------------------------------------------------
 // 17.4 – Änderungen verwerfen
@@ -3775,7 +4790,6 @@ function verwaltungsreglerVerwerfen() {
 
 }
 
-
 // ---------------------------------------------------------
 // 17.5 – Verwaltungsregler zurücksetzen
 // ---------------------------------------------------------
@@ -3789,7 +4803,6 @@ function verwaltungsreglerZuruecksetzen() {
   );
 
 }
-
 
 /* =========================================================
    18 – ZEITERFASSUNGSEINSTELLUNGEN
@@ -3855,7 +4868,6 @@ function inaktivitaetsreglerEinrichten(
   );
 
 }
-
 
 /* =========================================================
    19 – SPEICHERUNG UND PERFORMANCE
@@ -3933,7 +4945,6 @@ function performancereglerEinrichten(
   );
 
 }
-
 
 /* =========================================================
    20 – BROWSEREREIGNISSE
@@ -4087,7 +5098,6 @@ function ereignisseEinrichten() {
 
 }
 
-
 /* =========================================================
    21 – INITIALISIERUNG
    ========================================================= */
@@ -4140,12 +5150,9 @@ function elternAppStarten() {
 
 elternAppStarten();
 
-
 /* =========================================================
    ENDE – ELTERNZENTRALE VERSION 1.5.1
    ========================================================= */
-
-
 
 /* =========================================================
    22 – HISTORISCHE BACKEND-KOMMUNIKATION
@@ -4184,7 +5191,6 @@ function elternDashboardDatenPruefen(daten) {
 
 }
 
-
 async function elternDashboardDatenAbrufen(
 
   anfrage,
@@ -4208,8 +5214,7 @@ async function elternDashboardDatenAbrufen(
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      22.1 – Historienmodul nicht verfügbar
      ----------------------------------------------------- */
 
@@ -4231,8 +5236,7 @@ async function elternDashboardDatenAbrufen(
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      22.2 – Bezugsdatum prüfen
      ----------------------------------------------------- */
 
@@ -4249,8 +5253,7 @@ async function elternDashboardDatenAbrufen(
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      22.3 – Historisches Backend anfragen
      ----------------------------------------------------- */
 
@@ -4270,8 +5273,7 @@ async function elternDashboardDatenAbrufen(
 
   } catch (fehler) {
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        22.4 – Kontrollierter Kompatibilitätsmodus
        --------------------------------------------------- */
 
@@ -4312,8 +5314,7 @@ async function elternDashboardDatenAbrufen(
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      22.5 – Historische Antwort validieren
      ----------------------------------------------------- */
 
@@ -4358,7 +5359,6 @@ async function elternDashboardDatenAbrufen(
 
 }
 
-
 /* =========================================================
    23 – BACKEND-KOMPATIBILITÄTSTESTS
 
@@ -4377,8 +5377,7 @@ async function elternBackendKompatibilitaetTesten() {
 
   const gestern = "2026-12-04";
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      23.1 – Testhilfen
      ----------------------------------------------------- */
 
@@ -4575,8 +5574,7 @@ async function elternBackendKompatibilitaetTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      23.2 – Versionen und Grunddaten
      ----------------------------------------------------- */
 
@@ -4648,8 +5646,7 @@ async function elternBackendKompatibilitaetTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      23.3 – Neues Backend
      ----------------------------------------------------- */
 
@@ -4765,8 +5762,7 @@ async function elternBackendKompatibilitaetTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      23.4 – Altes Backend
      ----------------------------------------------------- */
 
@@ -4860,8 +5856,7 @@ async function elternBackendKompatibilitaetTesten() {
 
   );
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      23.5 – Fehler und Sicherheitsprüfungen
      ----------------------------------------------------- */
 
@@ -5185,8 +6180,7 @@ async function elternBackendKompatibilitaetTesten() {
 
   );
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      23.6 – Ergebnis
      ----------------------------------------------------- */
 
@@ -5215,9 +6209,6 @@ async function elternBackendKompatibilitaetTesten() {
   return {bestanden, gesamt};
 
 }
-
-
-
 
 /* =====================================================
    24 – HISTORIENMODUL INTEGRATION
@@ -5248,7 +6239,6 @@ function elternHistorieInitialisieren(
   return true;
 
 }
-
 
 function elternHistorieAnzeigeAktualisieren(
 
@@ -5297,7 +6287,6 @@ function elternHistorieAnzeigeAktualisieren(
   return true;
 
 }
-
 
 /* =====================================================
    25 – HISTORIENINTEGRATION TESTEN
@@ -5404,11 +6393,9 @@ function elternHistorieIntegrationTesten() {
 
   }
 
+console.log("===== INITIALISIERUNG =====");
 
-  console.log("===== INITIALISIERUNG =====");
-
-
-  pruefen("Historienmodul initialisiert", () => {
+pruefen("Historienmodul initialisiert", () => {
 
     const u = umgebung();
 
@@ -5424,8 +6411,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Fehlendes Modul toleriert", () => {
+pruefen("Fehlendes Modul toleriert", () => {
 
     return elternHistorieInitialisieren(
       null
@@ -5433,8 +6419,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Fehlende Initialisierung toleriert", () => {
+pruefen("Fehlende Initialisierung toleriert", () => {
 
     return elternHistorieInitialisieren(
       {}
@@ -5442,11 +6427,9 @@ function elternHistorieIntegrationTesten() {
 
   });
 
+console.log("===== HISTORISCHE ANZEIGE =====");
 
-  console.log("===== HISTORISCHE ANZEIGE =====");
-
-
-  pruefen("Historische Daten angezeigt", () => {
+pruefen("Historische Daten angezeigt", () => {
 
     const u = umgebung();
 
@@ -5468,8 +6451,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Aktualisierung während Laden", () => {
+pruefen("Aktualisierung während Laden", () => {
 
     const u = umgebung();
 
@@ -5491,8 +6473,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Aktualisierung nach Laden", () => {
+pruefen("Aktualisierung nach Laden", () => {
 
     const u = umgebung();
 
@@ -5520,11 +6501,9 @@ function elternHistorieIntegrationTesten() {
 
   });
 
+console.log("===== KOMPATIBILITÄT =====");
 
-  console.log("===== KOMPATIBILITÄT =====");
-
-
-  pruefen("Altes Backend blendet Historie aus", () => {
+pruefen("Altes Backend blendet Historie aus", () => {
 
     const u = umgebung();
 
@@ -5552,8 +6531,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Fehlendes Diagramm", () => {
+pruefen("Fehlendes Diagramm", () => {
 
     const u = umgebung();
 
@@ -5575,8 +6553,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Fehlender Kalender", () => {
+pruefen("Fehlender Kalender", () => {
 
     const u = umgebung();
 
@@ -5598,8 +6575,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Keine geladenen Daten", () => {
+pruefen("Keine geladenen Daten", () => {
 
     const u = umgebung();
 
@@ -5621,8 +6597,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Kein Zugangsschlüssel", () => {
+pruefen("Kein Zugangsschlüssel", () => {
 
     const u = umgebung();
 
@@ -5646,8 +6621,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Fehlendes Historienmodul", () => {
+pruefen("Fehlendes Historienmodul", () => {
 
     const u = umgebung();
 
@@ -5661,8 +6635,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Unvollständiges Historienmodul", () => {
+pruefen("Unvollständiges Historienmodul", () => {
 
     const u = umgebung();
 
@@ -5676,8 +6649,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  pruefen("Dashboard-Daten unverändert", () => {
+pruefen("Dashboard-Daten unverändert", () => {
 
     const u = umgebung();
 
@@ -5695,8 +6667,7 @@ function elternHistorieIntegrationTesten() {
 
   });
 
-
-  console.log("============================");
+console.log("============================");
 
   console.log(
 
@@ -5715,9 +6686,6 @@ function elternHistorieIntegrationTesten() {
   };
 
 }
-
-
-
 
 /* =====================================================
    26 – TAGESZIELE IM ZEITDASHBOARD
@@ -5795,7 +6763,6 @@ function elternTageszieleFachAnzeigen(
   }
 
 }
-
 
 /* =====================================================
    27 – TAGESZIEL-INTEGRATIONSTESTS
@@ -5903,8 +6870,7 @@ function elternTageszieleIntegrationTesten() {
 
   }
 
-
-  /* =====================================================
+/* =====================================================
      01 – KORREKTE DATENÜBERGABE
      ===================================================== */
 
@@ -5952,8 +6918,7 @@ function elternTageszieleIntegrationTesten() {
 
   );
 
-
-  /* =====================================================
+/* =====================================================
      02 – WEITERE FÄCHER UND ZEITRÄUME
      ===================================================== */
 
@@ -6007,8 +6972,7 @@ function elternTageszieleIntegrationTesten() {
 
   }
 
-
-  /* =====================================================
+/* =====================================================
      03 – FEHLERTOLERANZ
      ===================================================== */
 
@@ -6120,8 +7084,7 @@ function elternTageszieleIntegrationTesten() {
 
   );
 
-
-  /* =====================================================
+/* =====================================================
      04 – DATENSICHERHEIT
      ===================================================== */
 
@@ -6143,8 +7106,7 @@ function elternTageszieleIntegrationTesten() {
 
   );
 
-
-  /* =====================================================
+/* =====================================================
      05 – ERGEBNIS
      ===================================================== */
 
@@ -6167,13 +7129,9 @@ function elternTageszieleIntegrationTesten() {
    VERSION 1.5.2
    ===================================================== */
 
-
 /* -----------------------------------------------------
    01 – AKTUELLER REGLER
    ----------------------------------------------------- */
-
-
-
 
 /* -----------------------------------------------------
    02 – ÄNDERUNG MELDEN
@@ -6186,7 +7144,6 @@ function elternLernzeitzielAenderung() {
   einstellungenAenderungsstatusAktualisieren();
 
 }
-
 
 /* -----------------------------------------------------
    03 – KARTE UND REGLER ANZEIGEN
@@ -6257,7 +7214,6 @@ function elternLernzeitzielAnzeigen() {
   return elternLernzeitzielRegler !== null;
 
 }
-
 
 /* -----------------------------------------------------
    04 – EINSTELLUNGSWERT ERGÄNZEN
@@ -6367,7 +7323,6 @@ function elternLernzeitzielDatenErgaenzen(
 
 }
 
-
 /* -----------------------------------------------------
    05 – PRODUKTIVE EINSTELLUNGEN ERGÄNZEN
    ----------------------------------------------------- */
@@ -6408,7 +7363,6 @@ function elternLernzeitzielLesen(daten) {
 
 }
 
-
 /* -----------------------------------------------------
    06 – SPERRUNG AKTUALISIEREN
    ----------------------------------------------------- */
@@ -6428,7 +7382,6 @@ function elternLernzeitzielSperrungAktualisieren() {
   );
 
 }
-
 
 /* -----------------------------------------------------
    07 – REGLER ZURÜCKSETZEN
@@ -6455,7 +7408,6 @@ function elternLernzeitzielZuruecksetzen() {
   }
 
 }
-
 
 /* =====================================================
    AUTOMATISCHE INTEGRATIONSTESTS
@@ -6518,8 +7470,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T01 – TESTDATEN
      --------------------------------------------------- */
 
@@ -6637,8 +7588,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T02 – ALTES BACKEND
      --------------------------------------------------- */
 
@@ -6728,8 +7678,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T03 – NEUES BACKEND
      --------------------------------------------------- */
 
@@ -6855,8 +7804,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T04 – UNGÜLTIGE WERTE
      --------------------------------------------------- */
 
@@ -6976,8 +7924,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T05 – WEITERE FÄCHER
      --------------------------------------------------- */
 
@@ -7043,8 +7990,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T06 – ECHTER REGLER, ISOLIERT
      --------------------------------------------------- */
 
@@ -7268,8 +8214,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T07 – PRODUKTIVER BESTAND
      --------------------------------------------------- */
 
@@ -7372,8 +8317,7 @@ function elternLernzeitzielIntegrationTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T08 – GESAMTERGEBNIS
      --------------------------------------------------- */
 
@@ -7419,7 +8363,6 @@ function elternLernzeitzielIntegrationTesten() {
 
 }
 
-
 /* =====================================================
    ENDE – LERNZEITZIEL-INTEGRATION
    ===================================================== */
@@ -7460,8 +8403,7 @@ function elternLernzeitzielVerbindungTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      01 – FUNKTIONSVERBINDUNGEN
      --------------------------------------------------- */
 
@@ -7558,8 +8500,7 @@ function elternLernzeitzielVerbindungTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      02 – PRODUKTIVER SERVERZUSTAND
      --------------------------------------------------- */
 
@@ -7697,8 +8638,7 @@ function elternLernzeitzielVerbindungTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      03 – BESTEHENDE EINSTELLUNGEN LESEN
      --------------------------------------------------- */
 
@@ -7781,8 +8721,7 @@ function elternLernzeitzielVerbindungTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      04 – GESAMTERGEBNIS
      --------------------------------------------------- */
 
@@ -7814,7 +8753,6 @@ function elternLernzeitzielVerbindungTesten() {
 
 }
 
-
 /* =====================================================
    ENDE – LERNZEITZIEL-VERBINDUNGSTESTS
    ===================================================== */
@@ -7823,7 +8761,6 @@ function elternLernzeitzielVerbindungTesten() {
    DATUMSWECHSEL – ELTERNZENTRALE
    VERSION 1.5.2
    ===================================================== */
-
 
 /* -----------------------------------------------------
    01 – DATUMSWECHSEL PLANEN
@@ -7883,7 +8820,6 @@ function elternDatumswechselPlanen(
 
 }
 
-
 /* -----------------------------------------------------
    02 – DATUMSWECHSEL ÜBERWACHEN
    ----------------------------------------------------- */
@@ -7917,8 +8853,7 @@ function elternDatumswechselEinrichten() {
 
   let laeuft = false;
 
-
-  async function pruefen() {
+async function pruefen() {
 
     const heute =
       ElternHistorie.heute();
@@ -8058,8 +8993,7 @@ function elternDatumswechselEinrichten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      02.1 – Lokale Datumsprüfung
      --------------------------------------------------- */
 
@@ -8071,8 +9005,7 @@ function elternDatumswechselEinrichten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      02.2 – Rückkehr aus dem Hintergrund
      --------------------------------------------------- */
 
@@ -8111,7 +9044,6 @@ function elternDatumswechselEinrichten() {
   return true;
 
 }
-
 
 /* =====================================================
    AUTOMATISCHE TESTS – DATUMSWECHSEL
@@ -8161,8 +9093,7 @@ function elternDatumswechselTesten() {
 
   const plan = elternDatumswechselPlanen;
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      01 – GRUNDFUNKTIONEN
      --------------------------------------------------- */
 
@@ -8194,8 +9125,7 @@ function elternDatumswechselTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      02 – BISHERIGES BACKEND
      --------------------------------------------------- */
 
@@ -8244,8 +9174,7 @@ function elternDatumswechselTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      03 – AKTUELLE HISTORIENZEITRÄUME
      --------------------------------------------------- */
 
@@ -8304,8 +9233,7 @@ function elternDatumswechselTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      04 – VERGANGENE ZEITRÄUME
      --------------------------------------------------- */
 
@@ -8363,8 +9291,7 @@ function elternDatumswechselTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      05 – KALENDERGRENZEN
      --------------------------------------------------- */
 
@@ -8498,8 +9425,7 @@ function elternDatumswechselTesten() {
     }
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      06 – SONDERFÄLLE
      --------------------------------------------------- */
 
@@ -8594,8 +9520,7 @@ function elternDatumswechselTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      07 – GESAMTERGEBNIS
      --------------------------------------------------- */
 
@@ -8636,7 +9561,6 @@ function elternDatumswechselTesten() {
   };
 
 }
-
 
 /* =====================================================
    ENDE – DATUMSWECHSEL ELTERNZENTRALE
@@ -8685,8 +9609,7 @@ function elternZeituebersichtTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      28.1 – ISOLIERTE TESTUMGEBUNG
      --------------------------------------------------- */
 
@@ -8717,8 +9640,7 @@ function elternZeituebersichtTesten() {
   startseite.appendChild(details);
   startseite.appendChild(kacheln);
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      28.2 – KLAPPFUNKTION
      --------------------------------------------------- */
 
@@ -8760,8 +9682,7 @@ function elternZeituebersichtTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      28.3 – ZUSTANDSERHALTUNG
      --------------------------------------------------- */
 
@@ -8813,8 +9734,7 @@ function elternZeituebersichtTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      28.4 – ABMELDUNG
      --------------------------------------------------- */
 
@@ -8874,8 +9794,7 @@ function elternZeituebersichtTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      28.5 – PRODUKTIVE HTML-STRUKTUR
      --------------------------------------------------- */
 
@@ -8982,8 +9901,7 @@ function elternZeituebersichtTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      28.6 – GESAMTERGEBNIS
      --------------------------------------------------- */
 
@@ -9019,11 +9937,9 @@ function elternZeituebersichtTesten() {
 
 }
 
-
 /* =====================================================
    ENDE – ZEITÜBERSICHT-KLAPPFUNKTIONSTESTS
    ===================================================== */
-
 
 /* =========================================================
    29 – HEUTIGER FORTSCHRITT – LERNZEITTESTS
@@ -9058,8 +9974,7 @@ function elternLernzeitFortschrittTesten() {
     "uebungsFortschrittBalken"
   ];
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      29.1 – TESTUMGEBUNG
      ----------------------------------------------------- */
 
@@ -9128,8 +10043,7 @@ function elternLernzeitFortschrittTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      29.2 – SIMULIERTE TAGESDATEN
      ----------------------------------------------------- */
 
@@ -9249,8 +10163,7 @@ function elternLernzeitFortschrittTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      29.3 – LERNZEIT UND ZIELFORTSCHRITT
      ----------------------------------------------------- */
 
@@ -9282,8 +10195,7 @@ function elternLernzeitFortschrittTesten() {
       anzeigeLesen().hinweis === "Noch 2:00 Min."
     );
 
-
-    datenSetzen(90, 2);
+datenSetzen(90, 2);
 
     test("06 – Teilweise erreichte Lernzeit", () =>
       anzeigeLesen().wert === "1:30 / 2 Min."
@@ -9306,8 +10218,7 @@ function elternLernzeitFortschrittTesten() {
       anzeigeLesen().aria === "75"
     );
 
-
-    datenSetzen(119.5, 2);
+datenSetzen(119.5, 2);
 
     test("11 – Lernzeit wird abgerundet", () =>
       anzeigeLesen().wert === "1:59 / 2 Min."
@@ -9321,8 +10232,7 @@ function elternLernzeitFortschrittTesten() {
       !anzeigeLesen().gruen
     );
 
-
-    datenSetzen(120, 2);
+datenSetzen(120, 2);
 
     test("14 – Lernzeitziel exakt erreicht", () =>
       anzeigeLesen().wert === "2:00 / 2 Min."
@@ -9342,8 +10252,7 @@ function elternLernzeitFortschrittTesten() {
         "✓ Tagesziel erreicht"
     );
 
-
-    datenSetzen(185, 2);
+datenSetzen(185, 2);
 
     test("18 – Überschrittene Lernzeit sichtbar", () =>
       anzeigeLesen().wert === "3:05 / 2 Min."
@@ -9357,8 +10266,7 @@ function elternLernzeitFortschrittTesten() {
       anzeigeLesen().gruen
     );
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        29.4 – DEAKTIVIERTE UND FEHLENDE TAGESZIELE
        --------------------------------------------------- */
 
@@ -9382,8 +10290,7 @@ function elternLernzeitFortschrittTesten() {
       !anzeigeLesen().gruen
     );
 
-
-    delete Eltern.daten.tagesziele;
+delete Eltern.daten.tagesziele;
 
     matheStatistikAnzeigen();
 
@@ -9391,8 +10298,7 @@ function elternLernzeitFortschrittTesten() {
       !anzeigeLesen().sichtbar
     );
 
-
-    datenSetzen(90, 2);
+datenSetzen(90, 2);
 
     test("26 – Anzeige nach Datenrückkehr sichtbar", () =>
       anzeigeLesen().sichtbar &&
@@ -9400,8 +10306,7 @@ function elternLernzeitFortschrittTesten() {
       anzeigeLesen().breite === "75%"
     );
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        29.5 – UNABHÄNGIGKEIT VOM STATISTIKZEITRAUM
        --------------------------------------------------- */
 
@@ -9427,8 +10332,7 @@ function elternLernzeitFortschrittTesten() {
 
     });
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        29.6 – BESTEHENDE FORTSCHRITTSANZEIGEN
        --------------------------------------------------- */
 
@@ -9448,8 +10352,7 @@ function elternLernzeitFortschrittTesten() {
       anzeigeLesen().uebungsbonusBreite === "40%"
     );
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        29.7 – WIEDERHOLTE AKTUALISIERUNG
        --------------------------------------------------- */
 
@@ -9484,8 +10387,7 @@ function elternLernzeitFortschrittTesten() {
 
   } finally {
 
-
-    /* ---------------------------------------------------
+/* ---------------------------------------------------
        29.8 – ORIGINALZUSTAND WIEDERHERSTELLEN
        --------------------------------------------------- */
 
@@ -9516,8 +10418,7 @@ function elternLernzeitFortschrittTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      29.9 – GESAMTERGEBNIS
      ----------------------------------------------------- */
 
@@ -9564,11 +10465,9 @@ function elternLernzeitFortschrittTesten() {
 
 }
 
-
 /* =========================================================
    ENDE – HEUTIGER FORTSCHRITT – LERNZEITTESTS
    ========================================================= */
-
 
 /* =========================================================
    30 – HEUTIGER FORTSCHRITT – FARBTESTS

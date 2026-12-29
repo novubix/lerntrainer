@@ -42,8 +42,7 @@ const ElternHistorie = {
     pause: "Pause"
   },
 
-
-  /* =====================================================
+/* =====================================================
      02 – KALENDERFUNKTIONEN
      ===================================================== */
 
@@ -191,8 +190,7 @@ const ElternHistorie = {
 
   },
 
-
-  /* =====================================================
+/* =====================================================
      03 – DATENVALIDIERUNG
      ===================================================== */
 
@@ -249,8 +247,7 @@ const ElternHistorie = {
 
   },
 
-
-  pruefen(daten) {
+pruefen(daten) {
 
     if (
       !daten ||
@@ -399,8 +396,7 @@ const ElternHistorie = {
 
   },
 
-
-  /* =====================================================
+/* =====================================================
      04 – DIAGRAMMWERTE
      ===================================================== */
 
@@ -464,8 +460,7 @@ const ElternHistorie = {
 
   },
 
-
-  /* =====================================================
+/* =====================================================
      05 – NAVIGATION
      ===================================================== */
 
@@ -579,8 +574,7 @@ const ElternHistorie = {
 
   },
 
-
-  /* =====================================================
+/* =====================================================
      06 – OBERFLÄCHENELEMENTE
      ===================================================== */
 
@@ -684,6 +678,16 @@ const ElternHistorie = {
 
     container.appendChild(e.summenText);
 
+    e.archivHinweis = elementErstellen("p", "archiv-statistikwarnung");
+    const warndreieck = elementErstellen("span", "archiv-warndreieck", "\u26A0\uFE0E");
+    warndreieck.setAttribute("aria-hidden", "true");
+    e.archivHinweis.append(warndreieck, elementErstellen(
+      "span", "", "Die Zeitstatistik für diesen Zeitraum kann unvollständig sein."
+    ));
+    e.archivHinweis.setAttribute("role", "status");
+    e.archivHinweis.hidden = true;
+    container.appendChild(e.archivHinweis);
+
     const diagramm = elementErstellen(
       "div",
       "historie-diagramm"
@@ -783,8 +787,7 @@ const ElternHistorie = {
 
   },
 
-
-  /* =====================================================
+/* =====================================================
      07 – DIAGRAMMDARSTELLUNG
      ===================================================== */
 
@@ -793,6 +796,10 @@ const ElternHistorie = {
     const e = this.elemente;
 
     const k = this.daten.kalender;
+
+    if (e.archivHinweis) {
+      e.archivHinweis.hidden = !this.daten.diagramm.datenstatus?.moeglicherweiseUnvollstaendig;
+    }
 
     const balken =
       this.daten.diagramm.balken;
@@ -946,8 +953,7 @@ const ElternHistorie = {
 
   },
 
-
-  /* =====================================================
+/* =====================================================
      08 – AKTUALISIERUNG
      ===================================================== */
 
@@ -1068,7 +1074,6 @@ const ElternHistorie = {
   }
 
 };
-
 
 /* =========================================================
    09 – AUTOMATISCHE TESTS
@@ -1595,9 +1600,6 @@ function elternHistorieClientTesten() {
 
 }
 
-
-
-
 /* =========================================================
    10 – KALENDER- UND FILTERREGRESSION
 
@@ -1660,8 +1662,7 @@ function elternHistorieRegressionTesten() {
 
   }
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      10.1 – Standardfilter
      ----------------------------------------------------- */
 
@@ -1763,8 +1764,7 @@ function elternHistorieRegressionTesten() {
 
   );
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      10.2 – Realistisches Serverformat
      ----------------------------------------------------- */
 
@@ -2014,8 +2014,7 @@ function elternHistorieRegressionTesten() {
 
   );
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      10.3 – Abweichende Kalenderdaten
      ----------------------------------------------------- */
 
@@ -2121,8 +2120,7 @@ function elternHistorieRegressionTesten() {
 
   );
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      10.4 – Übernahme und Filtererhalt
      ----------------------------------------------------- */
 
@@ -2272,8 +2270,7 @@ function elternHistorieRegressionTesten() {
 
   );
 
-
-  /* -----------------------------------------------------
+/* -----------------------------------------------------
      10.5 – Ergebnis
      ----------------------------------------------------- */
 

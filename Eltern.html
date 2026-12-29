@@ -48,6 +48,12 @@
      ===================================================== -->
 
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <script src="platzhalter.js?v=1.8.0"></script>
+  <script src="runden.js?v=1.8.0"></script>
+
+  <script src="prod-config.js?v=1.8.0"></script>
+  <script src="sicherung-transport.js?v=1.8.0"></script>
 
   <meta charset="UTF-8">
 
@@ -78,12 +84,12 @@
         href="lerntrainer.png">
 
   <link rel="stylesheet"
-        href="eltern.css?v=1.8.0-ui4">
+        href="eltern.css?v=1.8.0">
   
-     <script src="eltern-historie.js?v=1.8.0-ui4" defer></script>
-     <script src="eltern-tagesziele.js?v=1.5.2" defer></script>
-     <script src="eltern-lernzeitziel.js?v=1.5.2" defer></script>
-     <script src="eltern.js?v=1.8.0-ui4" defer></script>
+     <script src="eltern-historie.js?v=1.8.0" defer></script>
+     <script src="eltern-tagesziele.js?v=1.8.0" defer></script>
+     <script src="eltern-lernzeitziel.js?v=1.8.0" defer></script>
+     <script src="eltern.js?v=1.8.0" defer></script>
 
 <style>
 #fachVerwaltungListe { display:grid; gap:8px; margin:12px 0; }
@@ -232,6 +238,7 @@
 
         </div>
 
+
         <button type="button"
                 id="aktualisierenButton"
                 class="icon-button"
@@ -309,6 +316,17 @@
       <section id="startseite"
                class="seite">
 
+        <button type="button" id="archivStartHinweis" class="button archiv-warnbalken" hidden>
+          <span class="archiv-warndreieck" aria-hidden="true">&#x26A0;&#xFE0E;</span>
+          <span id="archivStartText"></span>
+          <span class="archiv-warndreieck" aria-hidden="true">&#x26A0;&#xFE0E;</span>
+        </button>
+        <button type="button" id="quarantaeneWarnung" class="button archiv-warnbalken"
+                aria-haspopup="dialog" hidden>
+          <span class="archiv-warndreieck" aria-hidden="true">&#x26A0;&#xFE0E;</span>
+          <span id="quarantaeneWarntext"></span>
+          <span class="archiv-warndreieck" aria-hidden="true">&#x26A0;&#xFE0E;</span>
+        </button>
 
         <!-- ---------------------------------------------
              06.1 – Einklappbares Zeitdashboard
@@ -328,6 +346,10 @@
 
             <span id="zeitraumAnzeige"
                   class="kleintext"></span>
+            <p id="archivZeitHinweis" class="archiv-statistikwarnung" role="status" hidden>
+              <span class="archiv-warndreieck" aria-hidden="true">&#x26A0;&#xFE0E;</span>
+              <span>Die Zeitstatistik für diesen Zeitraum kann unvollständig sein.</span>
+            </p>
 
 
             <!-- -----------------------------------------
@@ -847,17 +869,6 @@
           <form id="einstellungenForm">
 
 
-            <!-- 07.7.1 – Tagestraining -->
-
-            <article class="karte">
-
-              <h2>Tagestraining</h2>
-
-              <div id="einstellungenTagestraining"
-                   class="einstellungen-liste"></div>
-
-            </article>
-
 <!-- ---------------------------------------------
      07.7.1a – Tägliches Lernzeitziel
      Version 1.6.3
@@ -877,7 +888,18 @@
   ></div>
 
 </article>
-               
+
+            <!-- 07.7.1 – Tagestraining -->
+
+            <article class="karte">
+
+              <h2>Tagestraining</h2>
+
+              <div id="einstellungenTagestraining"
+                   class="einstellungen-liste"></div>
+
+            </article>
+
             <!-- 07.7.2 – Freies Üben -->
 
             <article class="karte">
@@ -897,22 +919,10 @@
               <h2>Rechenarten</h2>
 
               <p class="kleintext">
-                Aktive Kategorien im Tagestraining
+                Aktivierte Rechenarten
               </p>
 
               <div id="einstellungenRechenarten"
-                   class="einstellungen-liste"></div>
-
-            </article>
-
-
-            <!-- 07.7.4 – Zahlenräume -->
-
-            <article class="karte">
-
-              <h2>Zahlenräume</h2>
-
-              <div id="einstellungenZahlenraeume"
                    class="einstellungen-liste"></div>
 
             </article>
@@ -1055,26 +1065,101 @@
              08.4 – Datenverwaltung
              --------------------------------------------- -->
 
-        <article class="karte">
+        <article id="datenverwaltung" class="karte" data-klappbar="true">
+          <details id="datenverwaltungDetails" class="eltern-klappbereich">
+            <summary><h2>Datenverwaltung</h2></summary>
+            <div class="eltern-klappinhalt">
 
-          <h2>Datenverwaltung</h2>
+              <div class="zeit-zeile">
+                <span>Archivautomatik</span>
+                <strong id="archivAutomatikStatus">–</strong>
+              </div>
+              <div class="zeit-zeile">
+                <span>Letzter erfolgreicher Archivierungslauf</span>
+                <strong id="archivLetzterErfolg">–</strong>
+              </div>
+              <div class="zeit-zeile">
+                <span>Offene Konflikte</span>
+                <strong id="archivOffeneKonflikte">–</strong>
+              </div>
+              <div class="zeit-zeile">
+                <span>Zurückgewiesene Buchungen</span>
+                <strong id="quarantaeneStatusAnzahl" aria-live="polite">–</strong>
+              </div>
+              <button type="button" id="quarantaeneBearbeiten" class="button gefahr"
+                      aria-haspopup="dialog" hidden>
+                Zurückgewiesene Buchungen bearbeiten
+              </button>
+              <p id="archivMeldung" class="meldung" role="status" hidden></p>
+              <button type="button" id="archivKonfliktButton" class="button sekundaer" hidden>
+                Konflikte bearbeiten
+              </button>
+              <div id="archivKonfliktBereich" hidden>
+                <div id="archivKonfliktListe"></div>
+                <div class="archiv-aktionen archiv-sammelaktionen">
+                  <button type="button" id="archivAlleAuswaehlen" class="button sekundaer">
+                    Alle auswählen
+                  </button>
+                  <button type="button" id="archivAlleVerwerfen" class="button sekundaer" disabled>
+                    Alle ausgewählten verwerfen
+                  </button>
+                </div>
+              </div>
 
-          <button type="button"
-                  class="button sekundaer"
-                  disabled>
+              <button type="button" id="sicherungNichtAktiv" class="button sekundaer" disabled>
+                Datensicherung – demnächst
+              </button>
+              <section id="sicherungVerwaltung" class="sicherung-verwaltung" hidden>
+                <div class="zeit-zeile">
+                  <span>Automatische Datensicherung</span>
+                  <strong>Wöchentlich</strong>
+                </div>
+                <div class="zeit-zeile">
+                  <span>Letzte erfolgreiche automatische Sicherung</span>
+                  <strong id="sicherungLetzterErfolg">–</strong>
+                </div>
+                <p id="sicherungWarnung" class="meldung" role="status" hidden></p>
+                <p id="sicherungMeldung" class="meldung" role="status" hidden></p>
+                <button type="button" id="sicherungStatusPruefen" class="button sekundaer" hidden>
+                  Vorgangsstatus prüfen
+                </button>
+                <div id="sicherungWiederanlauf" class="archiv-aktionen" hidden>
+                  <button type="button" id="sicherungFortsetzen" class="button sekundaer">
+                    Wiederherstellung fortsetzen
+                  </button>
+                  <button type="button" id="sicherungAbbrechen" class="button sekundaer">
+                    Wiederherstellung abbrechen
+                  </button>
+                </div>
+                <div id="sicherungAktionen" class="sicherung-aktionen">
+                  <button type="button" id="sicherungErstellen" class="button archiv-uebernehmen">
+                    Datensicherung erstellen
+                  </button>
+                  <button type="button" id="sicherungImport" class="button sekundaer sicherung-transfer">
+                    <span>Sicherungskopie importieren</span>
+                    <svg class="sicherung-transfer-symbol" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"></path>
+                    </svg>
+                  </button>
+                  <input id="sicherungDatei" type="file" hidden>
+                  <button type="button" id="sicherungListeSchalter" class="button sekundaer"
+                          aria-controls="sicherungListe" aria-expanded="false">
+                    Datensicherungen einblenden (0)
+                  </button>
+                </div>
+                <div id="sicherungListe" class="sicherung-liste" hidden></div>
+              </section>
 
-            Datensicherung – demnächst
+              <button type="button" id="lerndatenReset"
+                      class="button gefahr"
+                      disabled>
 
-          </button>
+                Lerndaten zurücksetzen
 
-          <button type="button"
-                  class="button gefahr"
-                  disabled>
+              </button>
 
-            Lerndaten zurücksetzen – demnächst
-
-          </button>
-
+            </div>
+          </details>
         </article>
 
 
@@ -1137,6 +1222,29 @@
 <button class="button sekundaer" value="discard">Verwerfen und verlassen</button>
 <button class="button sekundaer" value="cancel" autofocus>Abbrechen und bleiben</button>
 </form></dialog>
+
+<dialog id="sicherungDialog" class="aenderungen-dialog sicherung-dialog"
+        aria-labelledby="sicherungDialogTitel" aria-describedby="sicherungDialogText">
+  <h2 id="sicherungDialogTitel"></h2>
+  <div id="sicherungDialogStatus" aria-hidden="true" hidden></div>
+  <p id="sicherungDialogText" class="meldung" role="status" hidden></p>
+  <p id="sicherungDialogOffenLassen" class="kleintext" hidden>Bitte dieses Fenster geöffnet lassen.</p>
+  <div id="sicherungDialogDetails" hidden></div>
+  <form method="dialog">
+    <label id="sicherungBeschreibungFeld" hidden>
+      Beschreibung (optional)
+      <input id="sicherungBeschreibung" type="text" maxlength="200">
+    </label>
+    <div class="archiv-aktionen">
+      <button id="sicherungDialogAbbrechen" class="button sekundaer" type="button">
+        Abbrechen
+      </button>
+      <button id="sicherungDialogBestaetigen" class="button primaer" value="bestaetigen">
+        OK
+      </button>
+    </div>
+  </form>
+</dialog>
 </body>
 
 </html>

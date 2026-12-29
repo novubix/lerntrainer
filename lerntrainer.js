@@ -82,15 +82,14 @@
         
       ========================================================= */
 
-
 /* =========================================================
    01 – KONFIGURATION
    ========================================================= */
 
 const LERNTRAINER_VERSION = "1.5.2";
 
-const API =
-  "https://script.google.com/macros/s/AKfycbx6F3oZPn5pFdMUbZvpFOuTuvMVMVS3vMbRLn0aKB-14H-r84Iw1GNd3iaMJr-p3_IE/exec";
+const API = window.LerntrainerServer.api;
+const zugangSpeichername = "mathetrainer_key";
 
 const SERVER_VERSIONEN = [
   "1.4",
@@ -108,7 +107,6 @@ const SERVER_CACHE_DAUER = 60000;
 
 const TAGESWECHSEL_INTERVALL = 1000;
 
-
 /* =========================================================
    02 – GLOBALE VARIABLEN
    ========================================================= */
@@ -116,6 +114,9 @@ const TAGESWECHSEL_INTERVALL = 1000;
 // Einstellungen und Trainingsfortschritt
 
 let einstellungen = {};
+// Alte Warteschlangen bleiben an den Datenstand dieses Dokuments gebunden.
+window.addEventListener("lerntrainer-datenstand-veraltet", event => meldung(event.detail));
+
 let zugang = "";
 let serverStand = null;
 let goldGesamt = 0;
@@ -135,7 +136,6 @@ let laufendeServerAnfrage = null;
 let laufenderAnfrageKey = "";
 
 let serverDatenGueltig = false;
-
 
 /* =========================================================
    03 – PIRATENRÄNGE
@@ -187,7 +187,6 @@ const PiratenRaenge = [
 
 ];
 
-
 /* =========================================================
    04 – ALLGEMEINE HILFSFUNKTIONEN
    ========================================================= */
@@ -202,7 +201,6 @@ function textSetzen(id, text) {
 
 }
 
-
 function seiteSichtbar(id) {
 
   const seite = document.getElementById(id);
@@ -210,7 +208,6 @@ function seiteSichtbar(id) {
   return Boolean(seite && !seite.hidden);
 
 }
-
 
 function imMenue() {
 
@@ -220,7 +217,6 @@ function imMenue() {
   );
 
 }
-
 
 function prozentBerechnen(wert, maximum) {
 
@@ -232,7 +228,6 @@ function prozentBerechnen(wert, maximum) {
   );
 
 }
-
 
 /* =========================================================
    05 – PIRATENPROFIL UND GOLD
@@ -258,15 +253,13 @@ function piratenProfilAktualisieren() {
   const goldText =
     goldGesamt.toLocaleString("de-DE");
 
-
-  // Goldbestand anzeigen
+// Goldbestand anzeigen
 
   textSetzen("goldStand", goldText);
 
   textSetzen("matheGoldStand", goldText);
 
-
-  // Aktuellen Rang anzeigen
+// Aktuellen Rang anzeigen
 
   textSetzen(
     "rangSymbol",
@@ -279,8 +272,7 @@ function piratenProfilAktualisieren() {
     " – " + rang.name
   );
 
-
-  // Fortschritt zum nächsten Rang
+// Fortschritt zum nächsten Rang
 
   if (naechster) {
 
@@ -329,7 +321,6 @@ function piratenProfilAktualisieren() {
 
 }
 
-
 /* =========================================================
    06 – SERVERSTAND ÜBERNEHMEN
    ========================================================= */
@@ -352,8 +343,6 @@ function serverStandAktualisieren(stand) {
 
 }
 
-
-
 /* =========================================================
    07 – MATHEMATIK-MENÜ
    ========================================================= */
@@ -367,8 +356,7 @@ function matheMenuAktualisieren() {
 
   if (!serverStand) return;
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 07.1 – Trainingsdaten vorbereiten
   // -------------------------------------------------------
 
@@ -400,8 +388,7 @@ function matheMenuAktualisieren() {
   const tagesSperre =
     Training.tagestrainingGesperrt();
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 07.2 – Tagestraining
   // -------------------------------------------------------
 
@@ -428,8 +415,7 @@ function matheMenuAktualisieren() {
   const uebungsTaste =
     document.getElementById("uebungsTaste");
 
-
-  // Tagestraining während der letzten Minute
+// Tagestraining während der letzten Minute
   // sowie bei einem noch nicht geladenen
   // neuen Trainingstag sperren.
 
@@ -456,8 +442,7 @@ function matheMenuAktualisieren() {
 
   );
 
-
-  // Startsperre von 23:59 bis 00:00 Uhr
+// Startsperre von 23:59 bis 00:00 Uhr
 
   if (tagesSperre) {
 
@@ -486,8 +471,7 @@ function matheMenuAktualisieren() {
       "Neue Tagesmission ab 00:00 Uhr"
     );
 
-
-  // Neuer Trainingstag wird geladen
+// Neuer Trainingstag wird geladen
 
   } else if (neuerTag) {
 
@@ -524,8 +508,7 @@ function matheMenuAktualisieren() {
       "Eine neue Tagesmission wartet!"
     );
 
-
-  // Tagesziel bereits erreicht
+// Tagesziel bereits erreicht
 
   } else if (abgeschlossen) {
 
@@ -555,8 +538,7 @@ function matheMenuAktualisieren() {
       "Tagesmission geschafft! ✓"
     );
 
-
-  // Normales Tagestraining
+// Normales Tagestraining
 
   } else {
 
@@ -606,8 +588,7 @@ function matheMenuAktualisieren() {
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 07.3 – Freies Üben
   // -------------------------------------------------------
 
@@ -642,8 +623,7 @@ function matheMenuAktualisieren() {
     bonus + " Gold"
   );
 
-
-  // Tagesmission in der Fächerübersicht
+// Tagesmission in der Fächerübersicht
   // mit dem aktuellen Serverstand aktualisieren.
 
   fachTagesmissionAktualisieren(
@@ -654,13 +634,10 @@ function matheMenuAktualisieren() {
 
 }
 
-
-
 /* =========================================================
    07.4 – TAGESMISSION IN DER FÄCHERÜBERSICHT
    Version 1.5.2
    ========================================================= */
-
 
 /* ---------------------------------------------------------
    07.4.1 – Anzeigedaten berechnen
@@ -689,8 +666,7 @@ function fachTagesmissionDaten(
 
   }
 
-
-  // Tagesziel und Fortschritt überprüfen.
+// Tagesziel und Fortschritt überprüfen.
 
   const ziel =
     Number(stand.tagesziel);
@@ -698,8 +674,7 @@ function fachTagesmissionDaten(
   const fortschritt =
     Number(stand.tagesfortschritt);
 
-
-  if (
+if (
 
     !Number.isSafeInteger(ziel) ||
 
@@ -727,8 +702,7 @@ function fachTagesmissionDaten(
 
   }
 
-
-  // Nach Mitternacht keine Fortschritte
+// Nach Mitternacht keine Fortschritte
   // des vorherigen Trainingstags anzeigen.
 
   if (neuerTag) {
@@ -745,8 +719,7 @@ function fachTagesmissionDaten(
 
   }
 
-
-  // Fortschritt auf maximal 100 Prozent
+// Fortschritt auf maximal 100 Prozent
   // begrenzen.
   //
   // Der tatsächliche Aufgabenstand bleibt
@@ -764,13 +737,11 @@ function fachTagesmissionDaten(
 
   );
 
-
-  const erreicht =
+const erreicht =
 
     stand.tageszielAbgeschlossen === true;
 
-
-  const rest = Math.max(
+const rest = Math.max(
 
     0,
 
@@ -778,8 +749,7 @@ function fachTagesmissionDaten(
 
   );
 
-
-  let hinweis;
+let hinweis;
 
   if (erreicht) {
 
@@ -799,8 +769,7 @@ function fachTagesmissionDaten(
 
   }
 
-
-  return {
+return {
 
     sichtbar: true,
 
@@ -817,8 +786,6 @@ function fachTagesmissionDaten(
 
 }
 
-
-
 /* ---------------------------------------------------------
    07.4.2 – Tagesmission darstellen
    --------------------------------------------------------- */
@@ -834,8 +801,7 @@ function fachTagesmissionDarstellen(
   const basis =
     "fachTagesmissionMathematik";
 
-
-  const container =
+const container =
     dokument.getElementById(basis);
 
   const wert =
@@ -850,8 +816,7 @@ function fachTagesmissionDarstellen(
   const hinweis =
     dokument.getElementById(basis + "Hinweis");
 
-
-  // Bei fehlenden HTML-Elementen darf
+// Bei fehlenden HTML-Elementen darf
   // die übrige App nicht beeinträchtigt werden.
 
   if (
@@ -874,8 +839,7 @@ function fachTagesmissionDarstellen(
 
   }
 
-
-  // Zahlenwert und Zielstatus.
+// Zahlenwert und Zielstatus.
 
   wert.textContent =
     daten.wert;
@@ -883,8 +847,7 @@ function fachTagesmissionDarstellen(
   hinweis.textContent =
     daten.hinweis;
 
-
-  // Fortschrittsbalken.
+// Fortschrittsbalken.
 
   fuellung.style.width =
     daten.prozent + "%";
@@ -897,8 +860,7 @@ function fachTagesmissionDarstellen(
 
   );
 
-
-  // Grünes Design bei erreichtem Ziel.
+// Grünes Design bei erreichtem Ziel.
 
   container.classList.toggle(
 
@@ -908,8 +870,7 @@ function fachTagesmissionDarstellen(
 
   );
 
-
-  // Anzeige erst nach vollständiger
+// Anzeige erst nach vollständiger
   // Aktualisierung sichtbar machen.
 
   balken.hidden =
@@ -918,12 +879,9 @@ function fachTagesmissionDarstellen(
   container.hidden =
     !daten.sichtbar;
 
-
-  return true;
+return true;
 
 }
-
-
 
 /* ---------------------------------------------------------
    07.4.3 – Tagesmission aktualisieren
@@ -950,19 +908,15 @@ function fachTagesmissionAktualisieren(
 
     );
 
-
-  return fachTagesmissionDarstellen(
+return fachTagesmissionDarstellen(
     daten
   );
 
 }
 
-
-
 /* =========================================================
    08 – MELDUNGEN
    ========================================================= */
-
 
 /* =========================================================
    08 – MELDUNGEN
@@ -981,7 +935,6 @@ function meldung(text, farbe) {
   feld.hidden = !text;
 
 }
-
 
 /* =========================================================
    09 – SEITENVERWALTUNG
@@ -1013,8 +966,7 @@ function seiteAnzeigen(name) {
   document.getElementById("beendenDialog")
     .hidden = true;
 
-
-  // Zeiterfassung aktualisieren
+// Zeiterfassung aktualisieren
 
   if (Zeitmessung.aktiv) {
 
@@ -1041,13 +993,11 @@ function seiteAnzeigen(name) {
 
 }
 
-
 function anmeldungAnzeigen() {
 
   seiteAnzeigen("anmeldung");
 
 }
-
 
 function zurFaecherseite() {
 
@@ -1066,7 +1016,6 @@ function zurFaecherseite() {
 
 }
 
-
 function fachOeffnen(fach) {
 
   if (fach === "mathe") {
@@ -1078,7 +1027,6 @@ function fachOeffnen(fach) {
   }
 
 }
-
 
 function zurStartseite() {
 
@@ -1092,11 +1040,9 @@ function zurStartseite() {
 
 }
 
-
 /* =========================================================
    10 – SERVERKOMMUNIKATION
    ========================================================= */
-
 
 // ---------------------------------------------------------
 // 10.1 – Gültigkeit der geladenen Daten prüfen
@@ -1132,7 +1078,6 @@ function serverDatenAktuell() {
   );
 
 }
-
 
 // ---------------------------------------------------------
 // 10.2 – Tatsächliche Serveranfrage
@@ -1199,8 +1144,7 @@ async function serverAnfrageAusfuehren(key) {
 
   }
 
-
-  fachListeAnwenden(daten.fachverwaltung);
+fachListeAnwenden(daten.fachverwaltung);
 
   // Einstellungen übernehmen
 
@@ -1217,8 +1161,7 @@ async function serverAnfrageAusfuehren(key) {
 
   }
 
-
-  // Zeitpunkt der vollständigen
+// Zeitpunkt der vollständigen
   // Serveraktualisierung speichern.
 
   letzteServerAktualisierung = Date.now();
@@ -1245,7 +1188,6 @@ async function serverAnfrageAusfuehren(key) {
 
 }
 
-
 // ---------------------------------------------------------
 // 10.3 – Serveranfragen koordinieren
 // ---------------------------------------------------------
@@ -1263,8 +1205,7 @@ async function serverDatenLaden(
 
   }
 
-
-  // Bereits laufende Anfrage mit demselben
+// Bereits laufende Anfrage mit demselben
   // Zugangsschlüssel gemeinsam verwenden.
 
   if (laufendeServerAnfrage) {
@@ -1285,8 +1226,7 @@ async function serverDatenLaden(
 
   }
 
-
-  // Aktuelle Daten aus dem Arbeitsspeicher
+// Aktuelle Daten aus dem Arbeitsspeicher
   // verwenden, sofern kein neuer Abruf
   // ausdrücklich erforderlich ist.
 
@@ -1312,8 +1252,7 @@ async function serverDatenLaden(
 
   }
 
-
-  // Neue Anfrage starten
+// Neue Anfrage starten
 
   laufenderAnfrageKey = key;
 
@@ -1339,7 +1278,6 @@ async function serverDatenLaden(
   }
 
 }
-
 
 /* =========================================================
    11 – ANMELDUNG
@@ -1381,8 +1319,7 @@ async function verbinden(gespeichert) {
 
     zugang = key;
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 11.1 – Zeiterfassung starten
     // -----------------------------------------------------
 
@@ -1407,15 +1344,14 @@ async function verbinden(gespeichert) {
 
     );
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 11.2 – Zugang lokal speichern
     // -----------------------------------------------------
 
     try {
 
       localStorage.setItem(
-        "mathetrainer_key",
+        zugangSpeichername,
         key
       );
 
@@ -1430,7 +1366,7 @@ async function verbinden(gespeichert) {
 
       document.cookie =
 
-        "mathetrainer_key=" +
+        (zugangSpeichername + "=") +
         encodeURIComponent(key) +
         "; max-age=31536000; path=/;" +
         " SameSite=Strict; Secure";
@@ -1442,8 +1378,7 @@ async function verbinden(gespeichert) {
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 11.3 – Fächerübersicht anzeigen
     // -----------------------------------------------------
 
@@ -1481,7 +1416,6 @@ async function verbinden(gespeichert) {
 
 }
 
-
 /* =========================================================
    12 – MENÜAKTUALISIERUNG
    ========================================================= */
@@ -1503,8 +1437,7 @@ async function menuStandLaden(
 
   }
 
-
-  // Keine neue Serveranfrage notwendig,
+// Keine neue Serveranfrage notwendig,
   // solange die vorhandenen Daten aktuell sind.
 
   if (
@@ -1518,8 +1451,7 @@ async function menuStandLaden(
 
   }
 
-
-  // Hintergrundaktualisierung starten.
+// Hintergrundaktualisierung starten.
   // Die Modus-Schaltflächen bleiben bedienbar.
 
   menuAktualisiert = true;
@@ -1578,8 +1510,6 @@ async function menuStandLaden(
 
 }
 
-
-
 /* =========================================================
    13 – TRAINING STARTEN
    ========================================================= */
@@ -1606,8 +1536,7 @@ async function training(modus) {
 
   }
 
-
-  // Tagestraining bereits vor einer
+// Tagestraining bereits vor einer
   // möglichen Serveranfrage prüfen.
 
   if (
@@ -1636,26 +1565,15 @@ async function training(modus) {
 
   try {
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 13.1 – Serverdaten prüfen
     // -----------------------------------------------------
 
-    if (
-      laufendeServerAnfrage ||
-      !serverDatenAktuell()
-    ) {
+    // Beim Trainingsstart gelten die zuletzt gespeicherten Grenzen und Regler.
+    meldung("Deine Mission wird vorbereitet...");
+    await serverDatenLaden(zugang, true);
 
-      meldung(
-        "Deine Mission wird vorbereitet..."
-      );
-
-      await serverDatenLaden(zugang);
-
-    }
-
-
-    // Bei einem Tageswechsel während
+// Bei einem Tageswechsel während
     // der Serveranfrage erneut laden.
 
     if (
@@ -1684,8 +1602,7 @@ async function training(modus) {
 
     }
 
-
-    // Kein Trainingsstart im Hintergrund.
+// Kein Trainingsstart im Hintergrund.
 
     if (document.hidden) {
 
@@ -1693,15 +1610,13 @@ async function training(modus) {
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 13.2 – Tagestraining prüfen
     // -----------------------------------------------------
 
     if (modus === "tag") {
 
-
-      // Startsperre nach der Serverabfrage
+// Startsperre nach der Serverabfrage
       // erneut prüfen.
 
       if (Training.tagestrainingGesperrt()) {
@@ -1727,28 +1642,11 @@ async function training(modus) {
 
       }
 
-      const aktiv =
-        Mathe.rechenarten.some(
-
-          art => einstellungen[art] === true
-
-        );
-
-      if (!aktiv) {
-
-        throw new Error(
-
-          "Für das Tagesziel ist " +
-          "keine Rechenart aktiviert."
-
-        );
-
-      }
-
     }
 
+    Mathe.aktiveRechenarten(modus, einstellungen);
 
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 13.3 – Trainingsseite öffnen
     // -----------------------------------------------------
 
@@ -1768,8 +1666,7 @@ async function training(modus) {
 
     seiteAnzeigen("trainingsseite");
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 13.4 – Trainingsmodul starten
     // -----------------------------------------------------
 
@@ -1822,8 +1719,6 @@ async function training(modus) {
 
 }
 
-
-
 /* =========================================================
    14 – BESTÄTIGUNGSDIALOG
    ========================================================= */
@@ -1847,7 +1742,6 @@ function trainingBeenden() {
 
 }
 
-
 function beendenAbbrechen() {
 
   document.getElementById("beendenDialog")
@@ -1864,7 +1758,6 @@ function beendenAbbrechen() {
 
 }
 
-
 function beendenBestaetigen() {
 
   document.getElementById("beendenDialog")
@@ -1873,7 +1766,6 @@ function beendenBestaetigen() {
   Training.beenden();
 
 }
-
 
 /* =========================================================
    15 – SICHTBARKEIT UND HINTERGRUND
@@ -1899,8 +1791,7 @@ document.addEventListener(
 
     }
 
-
-    // Nach Rückkehr zur App aktuelle
+// Nach Rückkehr zur App aktuelle
     // Einstellungen im Hintergrund abrufen.
 
     if (
@@ -1918,7 +1809,6 @@ document.addEventListener(
   }
 
 );
-
 
 // Nach Wiederherstellung der Internetverbindung
 // vorhandene Menüdaten aktualisieren.
@@ -1943,12 +1833,9 @@ window.addEventListener(
 
 );
 
-
-
 /* =========================================================
    16 – TAGESWECHSEL
    ========================================================= */
-
 
 // ---------------------------------------------------------
 // 16.1 – Deutsches Datum ermitteln
@@ -1960,7 +1847,6 @@ function deutscherTrainingstag() {
 
 }
 
-
 // ---------------------------------------------------------
 // 16.2 – Zustände der Tageswechselprüfung
 // ---------------------------------------------------------
@@ -1970,7 +1856,6 @@ let letzterMenueZeitstatus = "";
 let letzterAutomatischerAbruf = 0;
 
 const AUTOMATISCHER_ABRUF_ABSTAND = 30000;
-
 
 // ---------------------------------------------------------
 // 16.3 – Regelmäßige Prüfung im Menü
@@ -2009,8 +1894,7 @@ setInterval(
       const neuerTag =
         datum !== serverStand.datum;
 
-
-      // Menü nur bei einer Änderung
+// Menü nur bei einer Änderung
       // des Zeitstatus aktualisieren.
 
       const zeitstatus =
@@ -2035,8 +1919,7 @@ setInterval(
 
       }
 
-
-      // Laufende Anfragen nicht stören.
+// Laufende Anfragen nicht stören.
 
       if (
 
@@ -2054,8 +1937,7 @@ setInterval(
 
       }
 
-
-      // Bei einem neuen Trainingstag
+// Bei einem neuen Trainingstag
       // vorhandene Serverdaten invalidieren.
 
       if (neuerTag) {
@@ -2064,8 +1946,7 @@ setInterval(
 
       }
 
-
-      // Keine Serveranfrage erforderlich,
+// Keine Serveranfrage erforderlich,
       // solange die Daten aktuell sind.
 
       if (serverDatenAktuell()) {
@@ -2074,8 +1955,7 @@ setInterval(
 
       }
 
-
-      // Fehlgeschlagene automatische
+// Fehlgeschlagene automatische
       // Anfragen nicht jede Sekunde wiederholen.
 
       const jetzt = Date.now();
@@ -2115,8 +1995,6 @@ setInterval(
 
 );
 
-
-
 /* =========================================================
    17 – PHYSISCHE TASTATUR
    ========================================================= */
@@ -2136,8 +2014,7 @@ document.addEventListener(
 
     }
 
-
-    // Zahlen eingeben
+// Zahlen eingeben
 
     if (/^[0-9]$/.test(event.key)) {
 
@@ -2145,8 +2022,7 @@ document.addEventListener(
 
       Training.ziffer(event.key);
 
-
-    // Letzte Ziffer löschen
+// Letzte Ziffer löschen
 
     } else if (
       event.key === "Backspace"
@@ -2156,8 +2032,7 @@ document.addEventListener(
 
       Training.loeschen();
 
-
-    // Eingabefeld leeren
+// Eingabefeld leeren
 
     } else if (
       event.key === "Delete"
@@ -2167,8 +2042,7 @@ document.addEventListener(
 
       Training.feldLeeren();
 
-
-    // Antwort überprüfen
+// Antwort überprüfen
 
     } else if (
       event.key === "Enter"
@@ -2182,8 +2056,7 @@ document.addEventListener(
 
       }
 
-
-    // Training pausieren
+// Training pausieren
 
     } else if (
       event.key === "Escape"
@@ -2199,7 +2072,6 @@ document.addEventListener(
 
 );
 
-
 /* =========================================================
    18 – AUTOMATISCHE ANMELDUNG
    ========================================================= */
@@ -2208,8 +2080,7 @@ function starten() {
 
   piratenProfilAktualisieren();
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 18.1 – Zugangsschlüssel aus URL
   // -------------------------------------------------------
 
@@ -2229,8 +2100,7 @@ function starten() {
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 18.2 – Zugang aus lokalem Speicher
   // -------------------------------------------------------
 
@@ -2239,13 +2109,12 @@ function starten() {
   try {
 
     key = localStorage.getItem(
-      "mathetrainer_key"
+      zugangSpeichername
     );
 
   } catch (e) {}
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 18.3 – Zugang aus Cookie
   // -------------------------------------------------------
 
@@ -2260,7 +2129,7 @@ function starten() {
         .find(row =>
 
           row.startsWith(
-            "mathetrainer_key="
+            (zugangSpeichername + "=")
           )
 
         );
@@ -2271,7 +2140,7 @@ function starten() {
 
           cookie.substring(
 
-            "mathetrainer_key=".length
+            (zugangSpeichername + "=").length
 
           )
 
@@ -2283,8 +2152,7 @@ function starten() {
 
   }
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 18.4 – Anmeldung ausführen
   // -------------------------------------------------------
 
@@ -2302,7 +2170,6 @@ function starten() {
 
 }
 
-
 /* =========================================================
    19 – PROGRAMMSTART
    ========================================================= */
@@ -2319,7 +2186,6 @@ console.log(
 
 starten();
 
-
 /* =========================================================
    VERSION 1.5.2
    LERNZEIT – ANBINDUNG DER SPEICHERQUITTIERUNGEN
@@ -2328,7 +2194,6 @@ starten();
    01 – Speicherquittierungen verbinden
    02 – Automatische Funktionstests
    ========================================================= */
-
 
 /* =========================================================
    01 – SPEICHERQUITTIERUNGEN VERBINDEN
@@ -2365,7 +2230,6 @@ if (lernzeitQuittierungVerbinden()) {
 
 }
 
-
 /* =========================================================
    02 – AUTOMATISCHE FUNKTIONSTESTS
    ========================================================= */
@@ -2399,8 +2263,7 @@ function lernzeitAnbindungTesten() {
 
   }
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.1 – Isolierte Testumgebung
      ------------------------------------------------------- */
 
@@ -2432,8 +2295,7 @@ function lernzeitAnbindungTesten() {
 
   ];
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.2 – Verbindung prüfen
      ------------------------------------------------------- */
 
@@ -2498,8 +2360,7 @@ function lernzeitAnbindungTesten() {
     }
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.3 – Fehlerabsicherung
      ------------------------------------------------------- */
 
@@ -2529,8 +2390,7 @@ function lernzeitAnbindungTesten() {
     ) === false
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.4 – Tatsächliche Moduleinbindung
      ------------------------------------------------------- */
 
@@ -2560,8 +2420,7 @@ function lernzeitAnbindungTesten() {
     () => Lernzeit.version === "1.5.2"
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.5 – Testergebnis
      ------------------------------------------------------- */
 
@@ -2598,11 +2457,9 @@ function lernzeitAnbindungTesten() {
    ENDE – LERNZEITANBINDUNG
    ========================================================= */
 
-
 /* =========================================================
    ENDE – LERNTRAINER VERSION 1.5.1
    ========================================================= */
-
 
 /* =========================================================
    VERSION 1.5.2
@@ -2612,7 +2469,6 @@ function lernzeitAnbindungTesten() {
    01 – Serverdaten übernehmen
    02 – Automatische Funktionstests
    ========================================================= */
-
 
 /* =========================================================
    01 – SERVERDATEN ÜBERNEHMEN
@@ -2662,7 +2518,6 @@ function lernzeitServerdatenUebernehmen(
 
 }
 
-
 /* =========================================================
    02 – AUTOMATISCHE FUNKTIONSTESTS
    ========================================================= */
@@ -2697,8 +2552,7 @@ function lernzeitServeranbindungTesten() {
 
   }
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.1 – Isolierte Testumgebung
      ------------------------------------------------------- */
 
@@ -2811,8 +2665,7 @@ function lernzeitServeranbindungTesten() {
 
   }
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.2 – Alte Serverversion
      ------------------------------------------------------- */
 
@@ -2864,8 +2717,7 @@ function lernzeitServeranbindungTesten() {
     }
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.3 – Neue Serverdaten
      ------------------------------------------------------- */
 
@@ -2972,8 +2824,7 @@ function lernzeitServeranbindungTesten() {
     }
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.4 – Wiederholte Serverantworten
      ------------------------------------------------------- */
 
@@ -3063,8 +2914,7 @@ function lernzeitServeranbindungTesten() {
     }
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.5 – Fehlerabsicherung
      ------------------------------------------------------- */
 
@@ -3131,8 +2981,7 @@ function lernzeitServeranbindungTesten() {
     () => typeof Lernzeit === "object"
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      02.6 – Testergebnis
      ------------------------------------------------------- */
 
@@ -3169,7 +3018,6 @@ function lernzeitServeranbindungTesten() {
    ENDE – LERNZEIT-SERVERDATENANBINDUNG
    ========================================================= */
 
-
 /* =========================================================
    VERSION 1.5.2
    PRODUKTIVE LERNZEITANZEIGE
@@ -3181,7 +3029,6 @@ function lernzeitServeranbindungTesten() {
    04 – Automatische Aktualisierung
    05 – Automatische Funktionstests
    ========================================================= */
-
 
 /* =========================================================
    01 – ZEITFORMATIERUNG
@@ -3202,7 +3049,6 @@ function lernzeitAnzeigeZeittext(sekunden) {
     String(rest).padStart(2, "0");
 
 }
-
 
 /* =========================================================
    02 – ANZEIGEDATEN BERECHNEN
@@ -3308,7 +3154,6 @@ function lernzeitAnzeigeDaten(
 
 }
 
-
 /* =========================================================
    03 – ANZEIGE AKTUALISIEREN
    ========================================================= */
@@ -3382,7 +3227,6 @@ function lernzeitAnzeigeDarstellen(
 
 }
 
-
 function lernzeitAnzeigenAktualisieren() {
 
   // Ohne gültige Anwendungsdaten oder
@@ -3401,8 +3245,7 @@ function lernzeitAnzeigenAktualisieren() {
 
   }
 
-
-  // Lernzeitanzeige in der Fächerübersicht,
+// Lernzeitanzeige in der Fächerübersicht,
   // im Mathematik-Menü und während eines
   // laufenden Trainings aktualisieren.
 
@@ -3412,8 +3255,7 @@ function lernzeitAnzeigenAktualisieren() {
 
     seiteSichtbar("trainingsseite");
 
-
-  if (
+if (
 
     !imMenue() &&
 
@@ -3425,8 +3267,7 @@ function lernzeitAnzeigenAktualisieren() {
 
   }
 
-
-  // Alle Lernzeitanzeigen verwenden
+// Alle Lernzeitanzeigen verwenden
   // dieselbe bestehende Lernzeitberechnung.
 
   lernzeitContainerAktualisieren(
@@ -3498,7 +3339,6 @@ function lernzeitContainerAktualisieren(
 
 }
 
-
 /* =========================================================
    04 – AUTOMATISCHE AKTUALISIERUNG
    ========================================================= */
@@ -3530,7 +3370,6 @@ document.addEventListener(
 console.log(
   "Lernzeit – Live-Anzeige verbunden."
 );
-
 
 /* =========================================================
    05 – AUTOMATISCHE FUNKTIONSTESTS
@@ -3589,8 +3428,7 @@ function lernzeitAnzeigeTesten() {
 
   }
 
-
-  /* 05.1 – Zeitformatierung */
+/* 05.1 – Zeitformatierung */
 
   console.log("===== ZEITFORMATIERUNG =====");
 
@@ -3657,8 +3495,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.2 – Deaktiviertes Ziel */
+/* 05.2 – Deaktiviertes Ziel */
 
   console.log("===== OHNE LERNZEITZIEL =====");
 
@@ -3699,8 +3536,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.3 – Aktives Lernzeitziel */
+/* 05.3 – Aktives Lernzeitziel */
 
   console.log("===== AKTIVES LERNZEITZIEL =====");
 
@@ -3773,8 +3609,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.4 – Erreichtes Lernzeitziel */
+/* 05.4 – Erreichtes Lernzeitziel */
 
   console.log("===== LERNZEITZIEL ERREICHT =====");
 
@@ -3823,8 +3658,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.5 – Unvollständige Serverdaten */
+/* 05.5 – Unvollständige Serverdaten */
 
   console.log("===== SERVERDATEN =====");
 
@@ -3865,8 +3699,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.6 – Fehlerabsicherung */
+/* 05.6 – Fehlerabsicherung */
 
   console.log("===== FEHLERABSICHERUNG =====");
 
@@ -3930,8 +3763,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.7 – Produktive Einbindung */
+/* 05.7 – Produktive Einbindung */
 
   console.log("===== PRODUKTIVE EINBINDUNG =====");
 
@@ -3978,8 +3810,7 @@ function lernzeitAnzeigeTesten() {
 
   );
 
-
-  /* 05.8 – Testergebnis */
+/* 05.8 – Testergebnis */
 
   const bestanden = tests.filter(
     t => t.ok
@@ -4011,7 +3842,6 @@ function lernzeitAnzeigeTesten() {
   };
 
 }
-
 
 /* =========================================================
    ENDE – PRODUKTIVE LERNZEITANZEIGE
@@ -4058,8 +3888,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   }
 
-
-  // Tatsächliche produktive Prüfbedingung
+// Tatsächliche produktive Prüfbedingung
   // aus der Serveranfrage übernehmen.
 
   const quellcode =
@@ -4089,8 +3918,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   );
 
-
-  function antwortGueltig(daten) {
+function antwortGueltig(daten) {
 
     return serverantwortGueltig(
 
@@ -4102,8 +3930,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   }
 
-
-  function testantwort(version) {
+function testantwort(version) {
 
     return {
 
@@ -4121,8 +3948,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   }
 
-
-  /* 20.1 – Lerntrainer-Version */
+/* 20.1 – Lerntrainer-Version */
 
   console.log(
     "===== LERNTRAINER-VERSION ====="
@@ -4136,8 +3962,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   );
 
-
-  /* 20.2 – Unterstützte Serverversionen */
+/* 20.2 – Unterstützte Serverversionen */
 
   console.log(
     "===== UNTERSTÜTZTE SERVERVERSIONEN ====="
@@ -4164,8 +3989,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   }
 
-
-  /* 20.3 – Unbekannte Serverversionen */
+/* 20.3 – Unbekannte Serverversionen */
 
   console.log(
     "===== UNBEKANNTE SERVERVERSIONEN ====="
@@ -4193,8 +4017,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   }
 
-
-  /* 20.4 – Ungültige Versionsangaben */
+/* 20.4 – Ungültige Versionsangaben */
 
   console.log(
     "===== UNGÜLTIGE VERSIONSANGABEN ====="
@@ -4246,8 +4069,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   );
 
-
-  /* 20.5 – Vollständigkeit der Serverantwort */
+/* 20.5 – Vollständigkeit der Serverantwort */
 
   console.log(
     "===== VOLLSTÄNDIGKEIT DER SERVERANTWORT ====="
@@ -4327,8 +4149,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   );
 
-
-  /* 20.6 – Bestehende Serverkommunikation */
+/* 20.6 – Bestehende Serverkommunikation */
 
   console.log(
     "===== BESTEHENDE SERVERKOMMUNIKATION ====="
@@ -4372,8 +4193,7 @@ function lerntrainerServerkompatibilitaetTesten() {
 
   );
 
-
-  /* 20.7 – Testergebnis */
+/* 20.7 – Testergebnis */
 
   const bestanden = tests.filter(
 
@@ -4446,7 +4266,6 @@ function lerntrainerServerkompatibilitaetTesten() {
 
 }
 
-
 /* =========================================================
    ENDE – SERVERKOMPATIBILITÄTSTESTS
    ========================================================= */
@@ -4458,15 +4277,13 @@ function lerntrainerServerkompatibilitaetTesten() {
 
 function fachTagesmissionTesten() {
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      21.1 – Testvorbereitung
      ------------------------------------------------------- */
 
   const ergebnisse = [];
 
-
-  function pruefen(
+function pruefen(
     name,
     ist,
     soll
@@ -4493,8 +4310,7 @@ function fachTagesmissionTesten() {
 
   }
 
-
-  function standErstellen(
+function standErstellen(
     fortschritt = 0,
     ziel = 8,
     abgeschlossen = false
@@ -4515,13 +4331,11 @@ function fachTagesmissionTesten() {
 
   }
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      21.2 – Berechnungstests
      ------------------------------------------------------- */
 
-
-  // A – Normaler Aufgabenfortschritt
+// A – Normaler Aufgabenfortschritt
   // 8 Prüfungen
 
   let daten =
@@ -4553,8 +4367,7 @@ function fachTagesmissionTesten() {
     "Noch 8 Aufgaben"
   );
 
-
-  daten =
+daten =
     fachTagesmissionDaten(
       standErstellen(3)
     );
@@ -4588,9 +4401,7 @@ function fachTagesmissionTesten() {
     "Noch 1 Aufgabe"
   );
 
-
-
-  // B – Abgeschlossenes Tagesziel
+// B – Abgeschlossenes Tagesziel
   // 5 Prüfungen
 
   daten =
@@ -4622,8 +4433,7 @@ function fachTagesmissionTesten() {
     "✓ Tagesziel erreicht"
   );
 
-
-  daten =
+daten =
     fachTagesmissionDaten(
       standErstellen(8, 8, false)
     );
@@ -4634,9 +4444,7 @@ function fachTagesmissionTesten() {
     false
   );
 
-
-
-  // C – Dynamische Tageszieländerung
+// C – Dynamische Tageszieländerung
   // 6 Prüfungen
 
   daten =
@@ -4662,8 +4470,7 @@ function fachTagesmissionTesten() {
     true
   );
 
-
-  daten =
+daten =
     fachTagesmissionDaten(
       standErstellen(8, 10, false)
     );
@@ -4686,9 +4493,7 @@ function fachTagesmissionTesten() {
     false
   );
 
-
-
-  // D – Tageswechsel und Startsperre
+// D – Tageswechsel und Startsperre
   // 7 Prüfungen
 
   daten =
@@ -4726,8 +4531,7 @@ function fachTagesmissionTesten() {
     "Neue Tagesmission wird geladen …"
   );
 
-
-  daten =
+daten =
     fachTagesmissionDaten(
 
       standErstellen(3),
@@ -4750,8 +4554,7 @@ function fachTagesmissionTesten() {
     37.5
   );
 
-
-  daten =
+daten =
     fachTagesmissionDaten(
 
       standErstellen(8, 8, true),
@@ -4768,9 +4571,7 @@ function fachTagesmissionTesten() {
     true
   );
 
-
-
-  // E – Ungültige Serverdaten
+// E – Ungültige Serverdaten
   // 8 Prüfungen
 
   const ungueltigeDaten = [
@@ -4819,8 +4620,7 @@ function fachTagesmissionTesten() {
 
   ];
 
-
-  ungueltigeDaten.forEach(
+ungueltigeDaten.forEach(
     test => {
 
       const ergebnis =
@@ -4841,14 +4641,11 @@ function fachTagesmissionTesten() {
     }
   );
 
-
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      21.3 – Darstellungstests
      ------------------------------------------------------- */
 
-
-  // Separates Testdokument.
+// Separates Testdokument.
   // Keine Veränderung der laufenden App.
 
   const testDokument =
@@ -4857,12 +4654,10 @@ function fachTagesmissionTesten() {
         "Tagesmission Test"
       );
 
-
-  const basis =
+const basis =
     "fachTagesmissionMathematik";
 
-
-  function testHtmlErstellen() {
+function testHtmlErstellen() {
 
     testDokument.body.innerHTML = `
 
@@ -4891,8 +4686,7 @@ function fachTagesmissionTesten() {
 
   }
 
-
-  function element(suffix = "") {
+function element(suffix = "") {
 
     return testDokument.getElementById(
       basis + suffix
@@ -4900,12 +4694,9 @@ function fachTagesmissionTesten() {
 
   }
 
+testHtmlErstellen();
 
-  testHtmlErstellen();
-
-
-
-  // F – HTML-Darstellung
+// F – HTML-Darstellung
   // 12 Prüfungen
 
   daten =
@@ -4913,8 +4704,7 @@ function fachTagesmissionTesten() {
       standErstellen(3)
     );
 
-
-  const dargestellt =
+const dargestellt =
     fachTagesmissionDarstellen(
 
       daten,
@@ -4923,8 +4713,7 @@ function fachTagesmissionTesten() {
 
     );
 
-
-  pruefen(
+pruefen(
     "F01 – Darstellung erfolgreich",
     dargestellt,
     true
@@ -4976,8 +4765,7 @@ function fachTagesmissionTesten() {
     false
   );
 
-
-  fachTagesmissionDarstellen(
+fachTagesmissionDarstellen(
 
     fachTagesmissionDaten(
       standErstellen(8, 8, true)
@@ -4987,8 +4775,7 @@ function fachTagesmissionTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
     "F09 – Grünes Erfolgsdesign",
     element().classList.contains(
       "erreicht"
@@ -4996,8 +4783,7 @@ function fachTagesmissionTesten() {
     true
   );
 
-
-  fachTagesmissionDarstellen(
+fachTagesmissionDarstellen(
 
     fachTagesmissionDaten(
       standErstellen(0)
@@ -5007,8 +4793,7 @@ function fachTagesmissionTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
     "F10 – Erfolgsdesign zurückgesetzt",
     element().classList.contains(
       "erreicht"
@@ -5016,8 +4801,7 @@ function fachTagesmissionTesten() {
     false
   );
 
-
-  fachTagesmissionDarstellen(
+fachTagesmissionDarstellen(
 
     fachTagesmissionDaten(null),
 
@@ -5025,8 +4809,7 @@ function fachTagesmissionTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
     "F11 – Ungültige Daten ausgeblendet",
     element().hidden,
     true
@@ -5038,9 +4821,7 @@ function fachTagesmissionTesten() {
     true
   );
 
-
-
-  // G – Fehlende HTML-Elemente
+// G – Fehlende HTML-Elemente
   // 6 Prüfungen
 
   const fehlendeElemente = [
@@ -5072,16 +4853,14 @@ function fachTagesmissionTesten() {
 
   ];
 
-
-  fehlendeElemente.forEach(
+fehlendeElemente.forEach(
     test => {
 
       testHtmlErstellen();
 
       element(test.suffix).remove();
 
-
-      const ergebnis =
+const ergebnis =
         fachTagesmissionDarstellen(
 
           fachTagesmissionDaten(
@@ -5092,8 +4871,7 @@ function fachTagesmissionTesten() {
 
         );
 
-
-      pruefen(
+pruefen(
 
         test.name,
 
@@ -5106,11 +4884,9 @@ function fachTagesmissionTesten() {
     }
   );
 
+testHtmlErstellen();
 
-  testHtmlErstellen();
-
-
-  pruefen(
+pruefen(
 
     "G06 – Keine Anzeigedaten",
 
@@ -5126,9 +4902,7 @@ function fachTagesmissionTesten() {
 
   );
 
-
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      21.4 – Testergebnis
      ------------------------------------------------------- */
 
@@ -5139,22 +4913,18 @@ function fachTagesmissionTesten() {
 
     ).length;
 
-
-  const fehlgeschlagen =
+const fehlgeschlagen =
     ergebnisse.length - bestanden;
 
-
-  console.group(
+console.group(
 
     "Tagesmissionsanzeige – Version 1.5.2"
 
   );
 
+console.table(ergebnisse);
 
-  console.table(ergebnisse);
-
-
-  console.log(
+console.log(
 
     "Bestanden:",
 
@@ -5162,8 +4932,7 @@ function fachTagesmissionTesten() {
 
   );
 
-
-  console.log(
+console.log(
 
     "Fehlgeschlagen:",
 
@@ -5171,22 +4940,19 @@ function fachTagesmissionTesten() {
 
   );
 
-
-  console.log(
+console.log(
 
     "Serveranfragen: 0"
 
   );
 
-
-  console.log(
+console.log(
 
     "Produktive HTML-Elemente verändert: 0"
 
   );
 
-
-  if (fehlgeschlagen === 0) {
+if (fehlgeschlagen === 0) {
 
     console.log(
 
@@ -5204,11 +4970,9 @@ function fachTagesmissionTesten() {
 
   }
 
+console.groupEnd();
 
-  console.groupEnd();
-
-
-  return {
+return {
 
     version: "1.5.2",
 
@@ -5224,7 +4988,6 @@ function fachTagesmissionTesten() {
 
 }
 
-
 /* =========================================================
    ENDE – AUTOMATISCHE TESTS DER TAGESMISSIONSANZEIGE
    ========================================================= */
@@ -5236,8 +4999,7 @@ function fachTagesmissionTesten() {
 
 function fachTageszieleIntegrationTesten() {
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.1 – Testumgebung
      ------------------------------------------------------- */
 
@@ -5257,8 +5019,7 @@ function fachTageszieleIntegrationTesten() {
   const menuId =
     "menuLernzeitMathematik";
 
-
-  function pruefen(name, ist, soll) {
+function pruefen(name, ist, soll) {
 
     const ok = Object.is(ist, soll);
 
@@ -5291,8 +5052,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function containerErstellen(id, anzeige) {
+function containerErstellen(id, anzeige) {
 
     const container =
       dokument.createElement("div");
@@ -5307,16 +5067,14 @@ function fachTageszieleIntegrationTesten() {
 
     container.hidden = true;
 
-
-    const wert =
+const wert =
       dokument.createElement("span");
 
     wert.id = id + "Wert";
 
     container.appendChild(wert);
 
-
-    const balken =
+const balken =
       dokument.createElement("div");
 
     balken.id = id + "Balken";
@@ -5328,8 +5086,7 @@ function fachTageszieleIntegrationTesten() {
       "progressbar"
     );
 
-
-    const fuellung =
+const fuellung =
       dokument.createElement("div");
 
     fuellung.id = id + "Fuellung";
@@ -5338,8 +5095,7 @@ function fachTageszieleIntegrationTesten() {
 
     container.appendChild(balken);
 
-
-    const hinweis =
+const hinweis =
       dokument.createElement("div");
 
     hinweis.id = id + "Hinweis";
@@ -5350,8 +5106,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  const rahmen =
+const rahmen =
     dokument.createElement("div");
 
   rahmen.className = "fachTagesziele";
@@ -5385,8 +5140,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  let sekunden = 90;
+let sekunden = 90;
 
   let zielMinuten = 2;
 
@@ -5394,8 +5148,7 @@ function fachTageszieleIntegrationTesten() {
 
   let berechnungen = 0;
 
-
-  const testLernzeit = {
+const testLernzeit = {
 
     heute() {
 
@@ -5445,8 +5198,7 @@ function fachTageszieleIntegrationTesten() {
 
   };
 
-
-  function aufgabenAktualisieren(
+function aufgabenAktualisieren(
     erledigt,
     ziel,
     erreicht
@@ -5473,8 +5225,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function lernzeitAktualisieren() {
+function lernzeitAktualisieren() {
 
     lernzeitContainerAktualisieren(
 
@@ -5485,8 +5236,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function element(id, zusatz = "") {
+function element(id, zusatz = "") {
 
     return dokument.getElementById(
 
@@ -5496,8 +5246,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function wert(id) {
+function wert(id) {
 
     return element(
       id,
@@ -5506,8 +5255,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function hinweis(id) {
+function hinweis(id) {
 
     return element(
       id,
@@ -5516,8 +5264,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function prozent(id) {
+function prozent(id) {
 
     return parseFloat(
 
@@ -5530,16 +5277,14 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function erreicht(id) {
+function erreicht(id) {
 
     return element(id)
       .classList.contains("erreicht");
 
   }
 
-
-  function balkenSichtbar(id) {
+function balkenSichtbar(id) {
 
     return !element(
       id,
@@ -5548,8 +5293,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  function zustand(id) {
+function zustand(id) {
 
     return JSON.stringify({
 
@@ -5574,8 +5318,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.2 – Unterschiedliche Fortschritte
      ------------------------------------------------------- */
 
@@ -5590,8 +5333,7 @@ function fachTageszieleIntegrationTesten() {
 
   lernzeitAktualisieren();
 
-
-  pruefen(
+pruefen(
 
     "A01 – Aufgabenwert unverändert",
 
@@ -5681,8 +5423,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.3 – Erreichtes Lernzeitziel
      ------------------------------------------------------- */
 
@@ -5694,8 +5435,7 @@ function fachTageszieleIntegrationTesten() {
 
   lernzeitAktualisieren();
 
-
-  pruefen(
+pruefen(
 
     "B01 – Lernzeitziel erreicht",
 
@@ -5755,8 +5495,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.4 – Erreichtes Aufgabenziel
      ------------------------------------------------------- */
 
@@ -5776,8 +5515,7 @@ function fachTageszieleIntegrationTesten() {
 
   aufgabenAktualisieren(8, 8, true);
 
-
-  pruefen(
+pruefen(
 
     "C01 – Aufgabenziel erreicht",
 
@@ -5837,8 +5575,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.5 – Beide Tagesziele erreicht
      ------------------------------------------------------- */
 
@@ -5850,8 +5587,7 @@ function fachTageszieleIntegrationTesten() {
 
   lernzeitAktualisieren();
 
-
-  pruefen(
+pruefen(
 
     "D01 – Beide Ziele erreicht",
 
@@ -5892,8 +5628,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.6 – Deaktiviertes Lernzeitziel
      ------------------------------------------------------- */
 
@@ -5910,8 +5645,7 @@ function fachTageszieleIntegrationTesten() {
 
   lernzeitAktualisieren();
 
-
-  pruefen(
+pruefen(
 
     "E01 – Lernzeit ohne Ziel sichtbar",
 
@@ -5961,8 +5695,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.7 – Unvollständige Lernzeitdaten
      ------------------------------------------------------- */
 
@@ -5976,8 +5709,7 @@ function fachTageszieleIntegrationTesten() {
 
   lernzeitAktualisieren();
 
-
-  pruefen(
+pruefen(
 
     "F01 – Unvollständige Daten gekennzeichnet",
 
@@ -6017,8 +5749,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.8 – Wiederholte Aktualisierungen
      ------------------------------------------------------- */
 
@@ -6034,8 +5765,7 @@ function fachTageszieleIntegrationTesten() {
 
   let lernzeitUnveraendert = true;
 
-
-  for (let i = 1; i <= 20; i++) {
+for (let i = 1; i <= 20; i++) {
 
     aufgabenAktualisieren(
 
@@ -6091,8 +5821,7 @@ function fachTageszieleIntegrationTesten() {
 
   }
 
-
-  pruefen(
+pruefen(
 
     "G01 – Aufgaben bei 20 Lernzeitupdates unverändert",
 
@@ -6152,8 +5881,7 @@ function fachTageszieleIntegrationTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      22.9 – Testergebnis
      ------------------------------------------------------- */
 
@@ -6201,7 +5929,6 @@ function fachTageszieleIntegrationTesten() {
 
 }
 
-
 /* =========================================================
    23 – HTML-STRUKTURTESTS DER TAGESZIELANZEIGEN
    Version 1.5.2
@@ -6209,8 +5936,7 @@ function fachTageszieleIntegrationTesten() {
 
 function fachTageszieleHTMLTesten() {
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      23.1 – Testumgebung
      ------------------------------------------------------- */
 
@@ -6225,8 +5951,7 @@ function fachTageszieleHTMLTesten() {
   const menuId =
     "menuLernzeitMathematik";
 
-
-  function pruefen(name, fn) {
+function pruefen(name, fn) {
 
     let ok = false;
 
@@ -6260,15 +5985,13 @@ function fachTageszieleHTMLTesten() {
 
   }
 
-
-  function element(id) {
+function element(id) {
 
     return document.getElementById(id);
 
   }
 
-
-  const aufgaben =
+const aufgaben =
     element(aufgabenId);
 
   const lernzeit =
@@ -6280,8 +6003,7 @@ function fachTageszieleHTMLTesten() {
   const rahmen =
     aufgaben?.parentElement;
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      23.2 – Gemeinsamer Tageszielcontainer
      ------------------------------------------------------- */
 
@@ -6289,8 +6011,7 @@ function fachTageszieleHTMLTesten() {
     "===== A – GEMEINSAMER TAGESZIELCONTAINER ====="
   );
 
-
-  pruefen(
+pruefen(
 
     "A01 – Aufgabencontainer vorhanden",
 
@@ -6298,8 +6019,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A02 – Lernzeitcontainer vorhanden",
 
@@ -6307,8 +6027,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A03 – Gemeinsamer Rahmen vorhanden",
 
@@ -6318,8 +6037,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A04 – Beide Anzeigen im gleichen Rahmen",
 
@@ -6328,8 +6046,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A05 – Aufgabenanzeige steht zuerst",
 
@@ -6338,8 +6055,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A06 – Lernzeitanzeige steht an zweiter Stelle",
 
@@ -6348,8 +6064,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A07 – Rahmen enthält genau zwei Anzeigen",
 
@@ -6357,8 +6072,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "A08 – Rahmen innerhalb der Fachkachel",
 
@@ -6372,8 +6086,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      23.3 – Eindeutige Datenattribute
      ------------------------------------------------------- */
 
@@ -6381,8 +6094,7 @@ function fachTageszieleHTMLTesten() {
     "===== B – DATENATTRIBUTE ====="
   );
 
-
-  pruefen(
+pruefen(
 
     "B01 – Aufgabenanzeige korrekt gekennzeichnet",
 
@@ -6391,8 +6103,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B02 – Lernzeitanzeige korrekt gekennzeichnet",
 
@@ -6401,8 +6112,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B03 – Menüanzeige korrekt gekennzeichnet",
 
@@ -6411,8 +6121,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B04 – Aufgaben dem Fach Mathematik zugeordnet",
 
@@ -6421,8 +6130,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B05 – Lernzeit dem Fach Mathematik zugeordnet",
 
@@ -6431,8 +6139,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B06 – Menü dem Fach Mathematik zugeordnet",
 
@@ -6441,8 +6148,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B07 – Aufgabencontainer nicht als Lernzeit markiert",
 
@@ -6454,8 +6160,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "B08 – Menüanzeige außerhalb des gemeinsamen Rahmens",
 
@@ -6463,8 +6168,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      23.4 – Vollständigkeit der Anzeigeelemente
      ------------------------------------------------------- */
 
@@ -6472,8 +6176,7 @@ function fachTageszieleHTMLTesten() {
     "===== C – ANZEIGEELEMENTE ====="
   );
 
-
-  function elementeVollstaendig(id) {
+function elementeVollstaendig(id) {
 
     const container = element(id);
 
@@ -6502,8 +6205,7 @@ function fachTageszieleHTMLTesten() {
 
   }
 
-
-  function idsEindeutig(id) {
+function idsEindeutig(id) {
 
     return [
 
@@ -6525,8 +6227,7 @@ function fachTageszieleHTMLTesten() {
 
   }
 
-
-  pruefen(
+pruefen(
 
     "C01 – Aufgabenanzeige vollständig",
 
@@ -6536,8 +6237,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C02 – Lernzeitanzeige vollständig",
 
@@ -6547,8 +6247,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C03 – Menüanzeige vollständig",
 
@@ -6558,8 +6257,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C04 – Alle Aufgaben-IDs eindeutig",
 
@@ -6569,8 +6267,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C05 – Alle Lernzeit-IDs eindeutig",
 
@@ -6580,8 +6277,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C06 – Alle Menü-IDs eindeutig",
 
@@ -6591,8 +6287,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C07 – Überschrift Tagesziel Aufgaben korrekt",
 
@@ -6605,8 +6300,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "C08 – Überschrift Tagesziel Lernzeit korrekt",
 
@@ -6619,8 +6313,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      23.5 – Fortschrittsbalken
      ------------------------------------------------------- */
 
@@ -6628,8 +6321,7 @@ function fachTageszieleHTMLTesten() {
     "===== D – FORTSCHRITTSBALKEN ====="
   );
 
-
-  function balkenGueltig(id) {
+function balkenGueltig(id) {
 
     const balken =
       element(id + "Balken");
@@ -6660,8 +6352,7 @@ function fachTageszieleHTMLTesten() {
 
   }
 
-
-  pruefen(
+pruefen(
 
     "D01 – Aufgabenbalken korrekt aufgebaut",
 
@@ -6671,8 +6362,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "D02 – Lernzeitbalken korrekt aufgebaut",
 
@@ -6682,8 +6372,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "D03 – Menü-Lernzeitbalken korrekt aufgebaut",
 
@@ -6693,8 +6382,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "D04 – Aufgabenbalken eindeutig beschriftet",
 
@@ -6707,8 +6395,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "D05 – Lernzeitbalken eindeutig beschriftet",
 
@@ -6721,8 +6408,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  pruefen(
+pruefen(
 
     "D06 – Getrennte Fortschrittsbalken",
 
@@ -6738,8 +6424,7 @@ function fachTageszieleHTMLTesten() {
 
   );
 
-
-  /* -------------------------------------------------------
+/* -------------------------------------------------------
      23.6 – Testergebnis
      ------------------------------------------------------- */
 
@@ -6749,8 +6434,7 @@ function fachTageszieleHTMLTesten() {
 
   ).length;
 
-
-  console.log(
+console.log(
     "========================================"
   );
 
@@ -6778,8 +6462,7 @@ function fachTageszieleHTMLTesten() {
     "Keine Tabellendaten verändert."
   );
 
-
-  return {
+return {
 
     bestanden,
 
@@ -6792,7 +6475,6 @@ function fachTageszieleHTMLTesten() {
   };
 
 }
-
 
 /* =========================================================
    24 – TESTS DER FORTSCHRITTSFARBEN UND TRAININGSREIHENFOLGE

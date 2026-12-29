@@ -39,6 +39,8 @@ const Lernzeit = {
 
   serverBloecke: new Map(),
 
+  zeitkorrekturen: null,
+
   quittierteBloecke: new Map(),
 
   bereit: false,
@@ -143,6 +145,8 @@ const Lernzeit = {
 
       fach: block.fach,
 
+      kategorie: typeof block.kategorie === "string" ? block.kategorie : "",
+
       modus: block.modus,
 
       bereich: "training",
@@ -167,7 +171,7 @@ const Lernzeit = {
      03 – ZEITBLÖCKE ZUSAMMENFÜHREN
      ======================================================= */
 
-  blockEinfuegen(ziel, block) {
+  blockEinfuegen(ziel, block, vomServer = false) {
 
     const neu =
       this.blockNormalisieren(block);
@@ -181,6 +185,7 @@ const Lernzeit = {
         alt.datum !== neu.datum ||
         alt.sitzungsId !== neu.sitzungsId ||
         alt.fach !== neu.fach ||
+        alt.kategorie && neu.kategorie && alt.kategorie !== neu.kategorie ||
         alt.modus !== neu.modus
       ) {
 
@@ -211,16 +216,16 @@ const Lernzeit = {
 
         }
 
+        if (vomServer && neu.kategorie) ziel.set(neu.zeitblockId, neu);
         return;
 
       }
 
-      // Endgültige Serverbuchungen
-      // dürfen nicht verändert werden.
+      // Lokale Blöcke ersetzen keine endgültige Buchung.
+      // Der Server darf eine gültige höhere Revision bestätigen.
 
       if (
-        alt.status === "verworfen" ||
-        alt.status === "bestaetigt"
+        !vomServer && (alt.status === "verworfen" || alt.status === "bestaetigt")
       ) {
 
         return;
@@ -272,6 +277,33 @@ const Lernzeit = {
      04 – SERVERDATEN ÜBERNEHMEN
      ======================================================= */
 
+  zeitkorrekturenLesen(korrekturen, datum) {
+    if (korrekturen === undefined) return null;
+    if (!Array.isArray(korrekturen?.gruppen) || !Array.isArray(korrekturen.gepruefteBloecke)) {
+      throw new Error("Ungültige Lernzeitkorrekturen.");
+    }
+    const gruppen = new Map();
+    for (const { fach, kategorie, modus, delta } of korrekturen.gruppen) {
+      const key = JSON.stringify([fach, kategorie, modus]);
+      if (typeof fach !== "string" || !fach || typeof kategorie !== "string" ||
+          !["tag", "frei"].includes(modus) || !Number.isSafeInteger(delta) || gruppen.has(key)) {
+        throw new Error("Ungültige Lernzeitkorrektur einer Gruppe.");
+      }
+      gruppen.set(key, delta);
+    }
+    const geprueft = new Map();
+    for (const { zeitblockId, revision, millisekunden, aktion } of korrekturen.gepruefteBloecke) {
+      if (typeof zeitblockId !== "string" || !zeitblockId ||
+          !Number.isSafeInteger(revision) || revision < 1 ||
+          !Number.isSafeInteger(millisekunden) || millisekunden < 0 ||
+          !["uebernehmen", "verwerfen"].includes(aktion) || geprueft.has(zeitblockId)) {
+        throw new Error("Ungültige Entscheidung einer vorläufigen Lernzeitbuchung.");
+      }
+      geprueft.set(zeitblockId, { revision, millisekunden, aktion });
+    }
+    return { datum, gruppen, geprueft };
+  },
+
   serverUebernehmen(
     tagesziele,
     zeitabgleich
@@ -319,6 +351,7 @@ const Lernzeit = {
        04.2 – SERVERANTWORT VALIDIEREN
        ===================================== */
 
+    const korrekturen = this.zeitkorrekturenLesen(zeitabgleich.korrekturen, zeitabgleich.datum);
     const empfangen = new Map();
 
     for (
@@ -369,13 +402,7 @@ const Lernzeit = {
 
     for (const block of empfangen.values()) {
 
-      this.blockEinfuegen(
-
-        neu,
-
-        block
-
-      );
+      this.blockEinfuegen(neu, block, korrekturen !== null);
 
     }
 
@@ -441,6 +468,8 @@ const Lernzeit = {
     this.tagesziele = tagesziele;
 
     this.serverBloecke = neu;
+
+    this.zeitkorrekturen = korrekturen;
 
     this.quittierteBloecke = quittiert;
 
@@ -613,40 +642,43 @@ const Lernzeit = {
 
     }
 
+    const korrekturen = this.zeitkorrekturen?.datum === datum ? this.zeitkorrekturen : null;
+    const summen = new Map();
+    for (const block of bloecke.values()) {
+      if (block.status === "verworfen") continue;
+      const entscheidung = korrekturen?.geprueft.get(block.zeitblockId);
+      const geprueft = block.status === "vorlaeufig" &&
+        entscheidung?.revision === block.revision &&
+        entscheidung.millisekunden === block.millisekunden;
+      if (geprueft && entscheidung.aktion === "verwerfen") continue;
+
+      const key = JSON.stringify([fach, block.kategorie, block.modus]);
+      if (!summen.has(key)) summen.set(key, { bestaetigt: 0, vorlaeufig: 0, modus: block.modus });
+      const summe = summen.get(key);
+      if (geprueft || block.status === "bestaetigt") summe.bestaetigt += block.millisekunden;
+      else summe.vorlaeufig += block.millisekunden;
+    }
+
+    for (const [key, delta] of korrekturen?.gruppen || []) {
+      const [korrekturfach, , modus] = JSON.parse(key);
+      if (korrekturfach !== fach) continue;
+      const summe = summen.get(key) || { bestaetigt: 0, vorlaeufig: 0, modus };
+      const korrigiert = summe.bestaetigt + summe.vorlaeufig + delta;
+      // Bei einem negativen Saldo gilt bis zur Klärung die reguläre Zeit.
+      if (korrigiert < 0) continue;
+      const vorlaeufig = Math.min(summe.vorlaeufig, korrigiert);
+      summen.set(key, { bestaetigt: korrigiert - vorlaeufig, vorlaeufig, modus });
+    }
+
     let bestaetigt = 0;
     let vorlaeufig = 0;
-
     let tagestraining = 0;
     let freiesUeben = 0;
-
-    for (const block of bloecke.values()) {
-
-      if (
-        block.status === "verworfen"
-      ) continue;
-
-      const ms = block.millisekunden;
-
-      if (block.status === "bestaetigt") {
-
-        bestaetigt += ms;
-
-      } else {
-
-        vorlaeufig += ms;
-
-      }
-
-      if (block.modus === "tag") {
-
-        tagestraining += ms;
-
-      } else {
-
-        freiesUeben += ms;
-
-      }
-
+    for (const summe of summen.values()) {
+      bestaetigt += summe.bestaetigt;
+      vorlaeufig += summe.vorlaeufig;
+      if (summe.modus === "tag") tagestraining += summe.bestaetigt + summe.vorlaeufig;
+      else freiesUeben += summe.bestaetigt + summe.vorlaeufig;
     }
 
     return {

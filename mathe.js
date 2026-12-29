@@ -47,12 +47,12 @@ const Mathe = {
     Einmaleins_Min: 1,
     Einmaleins_Max: 10,
     Division_Max: 100,
-    Divisor_Max: 10
+    Divisor_Max: 10,
+    Quotient_Max: 10
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      02 – ALLGEMEINE HILFSFUNKTIONEN
      ======================================================= */
 
@@ -70,8 +70,7 @@ const Mathe = {
 
   },
 
-
-  // -------------------------------------------------------
+// -------------------------------------------------------
   // 02.2 – Zahlenwert überprüfen
   // -------------------------------------------------------
 
@@ -93,8 +92,7 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      03 – ZAHLENRÄUME UND RECHENARTEN
      ======================================================= */
 
@@ -121,14 +119,13 @@ const Mathe = {
 
     );
 
-    const divMax = this.zahl(
-
-      config.Division_Max,
-      100,
-      3,
-      10000
-
-    );
+    const dividend = this.zahl(config.Division_Max, 100, 3, 10000);
+    const divisor = this.zahl(config.Divisor_Max, 10, 2, 100);
+    const division = (maxDividend, maxDivisor, maxQuotient, mitRest) => ({
+      dividend: maxDividend,
+      divisor: Math.min(maxDivisor, maxDividend - Number(mitRest)),
+      quotient: this.zahl(maxQuotient, 10, 1, 5000)
+    });
 
     return {
 
@@ -161,66 +158,53 @@ const Mathe = {
 
       faktorMax: faktorMax,
 
-      divMax: divMax,
-
-      divisorMax: Math.min(
-
-        divMax - 1,
-
-        this.zahl(
-          config.Divisor_Max,
-          10,
-          2,
-          100
-        )
-
+      division: division(dividend, divisor, config.Quotient_Max, false),
+      divisionMitRest: division(
+        this.zahl(config.Division_Rest_Max ?? dividend, dividend, 3, 10000),
+        this.zahl(config.Divisor_Rest_Max ?? divisor, divisor, 2, 100),
+        config.Quotient_Rest_Max,
+        true
       )
 
     };
 
   },
 
-
-  // -------------------------------------------------------
-  // 03.2 – Verfügbare Rechenarten ermitteln
-  //
-  // Tagestraining:
-  // Nur aktivierte Rechenarten verwenden.
-  //
-  // Freies Üben:
-  // Alle Rechenarten verwenden.
-  // -------------------------------------------------------
-
-  aktiveRechenarten(modus, config = {}) {
-
-    let arten = this.rechenarten.slice();
-
-    if (modus === "tag") {
-
-      arten = arten.filter(
-
-        art => config[art] === true
-
-      );
-
-    }
-
-    if (arten.length === 0) {
-
-      throw new Error(
-
-        "Keine Rechenart aktiviert."
-
-      );
-
-    }
-
-    return arten;
-
+  // 03.2 – Aufgabenpool für den Trainingsmodus bestimmen.
+  auswahlAnteil(modus, config) {
+    return config[modus === "tag" ? "Aufgabenauswahl_Tag" : "Aufgabenauswahl_Frei"] ?? 0;
   },
 
+  rechenartenPool(config, alle) {
+    const arten = this.rechenarten.filter(art => alle || config[art] === true);
+    const pruefmodus = alle ? "frei" : "tag";
+    if (Platzhalter.verfuegbar(pruefmodus, config).length) arten.push(Platzhalter.typ);
+    if (Runden.verfuegbar(pruefmodus, config)) arten.push(Runden.typ);
+    return arten;
+  },
 
-  /* =======================================================
+  // Vor Trainingsbeginn auch den aktiven Pool prüfen, falls er gezogen werden kann.
+  aktiveRechenarten(modus, config = {}, alle = this.auswahlAnteil(modus, config) === 100) {
+    const arten = this.rechenartenPool(config, alle);
+    if (!arten.length) {
+      throw new Error(
+        config[Runden.typ] === true
+          ? "Für Runden ist keine passende Rundungsstelle aktiviert."
+          : config[Platzhalter.typ] === true
+            ? "Für Platzhalteraufgaben ist keine gültige Unterkategorie aktiviert."
+            : "Keine Rechenart aktiviert. Bitte prüfe die Rechenarten und die Aufgabenauswahl."
+      );
+    }
+    return arten;
+  },
+
+  aufgabenPool(modus, config) {
+    const anteil = this.auswahlAnteil(modus, config);
+    const alle = anteil === 100 || (anteil > 0 && Math.random() * 100 < anteil);
+    return this.aktiveRechenarten(modus, config, alle);
+  },
+
+/* =======================================================
      04 – AUFGABENSCHLÜSSEL
      ======================================================= */
 
@@ -239,8 +223,7 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      05 – GEWICHTETE ZUFALLSAUSWAHL
      ======================================================= */
 
@@ -291,8 +274,7 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      06 – AUFGABENOBJEKT ERSTELLEN
      ======================================================= */
 
@@ -315,24 +297,21 @@ const Mathe = {
 
         break;
 
-
-      case "Subtraktion":
+case "Subtraktion":
 
         ergebnis = a - b;
         zeichen = "−";
 
         break;
 
-
-      case "Multiplikation":
+case "Multiplikation":
 
         ergebnis = a * b;
         zeichen = "×";
 
         break;
 
-
-      case "Division":
+case "Division":
       case "Division_mit_Rest":
 
         if (b === 0) return null;
@@ -343,15 +322,13 @@ const Mathe = {
 
         break;
 
-
-      default:
+default:
 
         return null;
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 06.2 – Einheitliches Aufgabenobjekt zurückgeben
     //
     // Schnittstelle zu training.js:
@@ -382,34 +359,42 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      07 – BEKANNTE AUFGABE WIEDERHERSTELLEN
      ======================================================= */
 
-  bekannteAufgabe(eintrag, modus, config = {}) {
+  bekannteAufgabe(eintrag, modus, config = {}, platzhalterPosition,
+    arten = this.rechenartenPool(config, this.auswahlAnteil(modus, config) === 100)) {
 
     if (!eintrag) return null;
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 07.1 – Rechenart überprüfen
     // -----------------------------------------------------
 
     const art = eintrag.rechenart;
-
-    const arten = this.aktiveRechenarten(
-
-      modus,
-
-      config
-
-    );
-
     if (!arten.includes(art)) return null;
+    if (art === Runden.typ) {
+      const aufgabe = Runden.pruefen(eintrag.aufgabe);
+      if (!aufgabe || !Runden.verfuegbar("frei", config) || aufgabe.zahl > config.Runden_Zahlenraum ||
+          !Runden.passendeStellen(config).includes(aufgabe.stelle)) return null;
+      return this.rundungsAufgabe(eintrag.aufgabe, aufgabe);
+    }
+    if (art === Platzhalter.typ) {
+      const aufgabe = Platzhalter.pruefen(eintrag.aufgabe);
+      if (!aufgabe || !Platzhalter.verfuegbar("frei", config).includes(aufgabe.art)) return null;
+      const werte = Platzhalter.ergaenzen(config);
+      const anteil = werte.Platzhalter_Position;
+      if ((anteil === 0 && aufgabe.position !== 0) || (anteil === 100 && aufgabe.position !== 1) ||
+          (platzhalterPosition !== undefined && aufgabe.position !== platzhalterPosition)) return null;
+      const normal = this.bekannteAufgabe({
+        rechenart: aufgabe.art, aufgabe: aufgabe.a + " " + aufgabe.zeichen + " " + aufgabe.b
+      }, "frei", Platzhalter.zahlenraum(aufgabe.art, werte), undefined, [aufgabe.art]);
+      return normal ? this.platzhalterAufgabe(aufgabe.art, aufgabe.a, aufgabe.b, aufgabe.position) : null;
+    }
 
 
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 07.2 – Gespeicherte Aufgabe zerlegen
     // -----------------------------------------------------
 
@@ -445,8 +430,7 @@ const Mathe = {
 
     const g = this.grenzen(config);
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 07.3 – Aktuelle Zahlenräume überprüfen
     // -----------------------------------------------------
 
@@ -464,8 +448,7 @@ const Mathe = {
 
         break;
 
-
-      case "Subtraktion":
+case "Subtraktion":
 
         if (
 
@@ -479,8 +462,7 @@ const Mathe = {
 
         break;
 
-
-      case "Multiplikation":
+case "Multiplikation":
 
         if (
 
@@ -498,46 +480,19 @@ const Mathe = {
 
         break;
 
-
       case "Division":
-      case "Division_mit_Rest":
-
-        if (
-
-          ![":", "÷", "/"].includes(zeichen) ||
-
-          a > g.divMax ||
-
-          b < 2 ||
-
-          b > g.divisorMax ||
-
-          a < b
-
-        ) return null;
-
-        if (
-
-          art === "Division" &&
-
-          a % b !== 0
-
-        ) return null;
-
-        if (
-
-          art === "Division_mit_Rest" &&
-
-          a % b === 0
-
-        ) return null;
-
+      case "Division_mit_Rest": {
+        const mitRest = art === "Division_mit_Rest";
+        const grenzen = mitRest ? g.divisionMitRest : g.division;
+        if (![":", "÷", "/"].includes(zeichen) || a > grenzen.dividend ||
+            b < 2 || b > grenzen.divisor || a < b ||
+            Math.floor(a / b) > grenzen.quotient || (a % b !== 0) !== mitRest) return null;
         break;
+      }
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 07.4 – Gültige Aufgabe wiederherstellen
     // -----------------------------------------------------
 
@@ -553,28 +508,21 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      08 – NORMALE ZUFALLSAUFGABE
      ======================================================= */
 
   zufallsAufgabe(
     modus,
     config = {},
-    wunschArt = null
+    wunschArt = null,
+    platzhalterPosition,
+    arten = this.aufgabenPool(modus, config)
   ) {
 
     // -----------------------------------------------------
     // 08.1 – Rechenart auswählen
     // -----------------------------------------------------
-
-    const arten = this.aktiveRechenarten(
-
-      modus,
-
-      config
-
-    );
 
     const art = arten.includes(wunschArt)
 
@@ -582,19 +530,72 @@ const Mathe = {
 
       : arten[this.zufall(0, arten.length - 1)];
 
-    const g = this.grenzen(config);
+    if (art === Runden.typ) {
+      const stellen = Runden.passendeStellen(config);
+      const stelle = stellen[this.zufall(0, stellen.length - 1)];
+      const text = this.zufall(1, config.Runden_Zahlenraum) + " auf " + stelle.name;
+      return this.rundungsAufgabe(text, Runden.pruefen(text));
+    }
+    if (art === Platzhalter.typ) {
+      const kategorien = Platzhalter.verfuegbar("frei", config);
+      const unterart = kategorien[this.zufall(0, kategorien.length - 1)];
+      const werte = Platzhalter.ergaenzen(config);
+      const [a, b] = this.zufallsOperanden(unterart, this.grenzen(Platzhalter.zahlenraum(unterart, werte)));
+      return this.platzhalterAufgabe(unterart, a, b, platzhalterPosition ?? this.platzhalterPosition(werte));
+    }
+    const [a, b] = this.zufallsOperanden(art, this.grenzen(config));
+    return this.aufgabeAusZahlen(art, a, b);
+  },
 
-    let a, b, ergebnis, rest;
+  platzhalterPosition(config) {
+    return Math.random() * 100 < Platzhalter.ergaenzen(config).Platzhalter_Position ? 1 : 0;
+  },
 
+  rundungsAufgabe(aufgabe, { zahl, stelle, ziffer, ergebnis }) {
+    const formatiert = zahl.toLocaleString("de-DE");
+    const anweisung = "Runde auf " + stelle.name;
+    const regel = ziffer < 5 ? "Bei 0 bis 4 wird abgerundet." : "Bei 5 bis 9 wird aufgerundet.";
+    return {
+      fach: "Mathematik",
+      rechenart: Runden.typ,
+      zeitKategorie: Runden.schluessel(stelle.name),
+      aufgabe,
+      anweisung,
+      anzeige: formatiert,
+      ergebnis,
+      rest: 0,
+      restEingabe: false,
+      hilfetext: "Runde " + formatiert + " auf " + stelle.name + ". Die " + stelle.ziffer +
+        " ist " + ziffer + ". " + regel + " Das Ergebnis ist " + ergebnis.toLocaleString("de-DE") + "."
+    };
+  },
 
-    // -----------------------------------------------------
+  platzhalterAufgabe(art, a, b, position) {
+    const normal = this.aufgabeAusZahlen(art, a, b);
+    const zeichen = normal.aufgabe.split(" ")[1];
+    return {
+      fach: normal.fach,
+      rechenart: Platzhalter.typ,
+      zeitKategorie: Platzhalter.schluessel(art),
+      aufgabe: Platzhalter.text(position === 0 ? "?" : a, position === 1 ? "?" : b,
+        zeichen, normal.ergebnis, normal.rest),
+      ergebnis: position === 0 ? a : b,
+      rest: 0,
+      restEingabe: false,
+      loesung: Platzhalter.text(a, b, zeichen, normal.ergebnis, normal.rest)
+    };
+  },
+
+  zufallsOperanden(art, g) {
+    let a, b;
+
+// -----------------------------------------------------
     // 08.2 – Zufallszahlen erzeugen
     // -----------------------------------------------------
 
     switch (art) {
 
-
-      // Addition
+// Addition
 
       case "Addition":
 
@@ -616,8 +617,7 @@ const Mathe = {
 
         break;
 
-
-      // Subtraktion ohne negatives Ergebnis
+// Subtraktion ohne negatives Ergebnis
 
       case "Subtraktion":
 
@@ -639,8 +639,7 @@ const Mathe = {
 
         break;
 
-
-      // Multiplikation
+// Multiplikation
 
       case "Multiplikation":
 
@@ -662,91 +661,25 @@ const Mathe = {
 
         break;
 
-
-      // Division ohne Rest
-
       case "Division":
-
-        b = this.zufall(
-
-          2,
-
-          g.divisorMax
-
-        );
-
-        ergebnis = this.zufall(
-
-          1,
-
-          Math.floor(g.divMax / b)
-
-        );
-
-        a = ergebnis * b;
-
+      case "Division_mit_Rest": {
+        const mitRest = art === "Division_mit_Rest";
+        const grenzen = mitRest ? g.divisionMitRest : g.division;
+        b = this.zufall(2, grenzen.divisor);
+        const quotient = this.zufall(1, Math.min(grenzen.quotient,
+          Math.floor((grenzen.dividend - Number(mitRest)) / b)));
+        a = quotient * b;
+        if (mitRest) a += this.zufall(1, Math.min(b - 1, grenzen.dividend - a));
         break;
-
-
-      // Division mit Rest
-
-      case "Division_mit_Rest":
-
-        b = this.zufall(
-
-          2,
-
-          g.divisorMax
-
-        );
-
-        ergebnis = this.zufall(
-
-          1,
-
-          Math.floor((g.divMax - 1) / b)
-
-        );
-
-        rest = this.zufall(
-
-          1,
-
-          Math.min(
-
-            b - 1,
-
-            g.divMax - ergebnis * b
-
-          )
-
-        );
-
-        a = ergebnis * b + rest;
-
-        break;
+      }
 
     }
 
-
-    // -----------------------------------------------------
-    // 08.3 – Aufgabenobjekt zurückgeben
-    // -----------------------------------------------------
-
-    return this.aufgabeAusZahlen(
-
-      art,
-
-      a,
-
-      b
-
-    );
+    return [a, b];
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      09 – INTELLIGENTES SCHWÄCHENTRAINING
      ======================================================= */
 
@@ -754,20 +687,14 @@ const Mathe = {
     modus,
     config,
     statistik,
-    letzteAufgaben
+    letzteAufgaben,
+    platzhalterPosition,
+    arten = this.aufgabenPool(modus, config)
   ) {
 
     // -----------------------------------------------------
     // 09.1 – Verfügbare Schwächendaten übernehmen
     // -----------------------------------------------------
-
-    const arten = this.aktiveRechenarten(
-
-      modus,
-
-      config
-
-    );
 
     const bekannte = Array.isArray(
 
@@ -783,8 +710,7 @@ const Mathe = {
 
     const kandidaten = [];
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 09.2 – Geeignete Problemaufgaben sammeln
     // -----------------------------------------------------
 
@@ -802,7 +728,7 @@ const Mathe = {
 
         modus,
 
-        config
+        config, platzhalterPosition, arten
 
       );
 
@@ -824,8 +750,7 @@ const Mathe = {
 
     });
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 09.3 – Schwache Rechenarten ermitteln
     // -----------------------------------------------------
 
@@ -839,8 +764,7 @@ const Mathe = {
 
     );
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 09.4 – Auswahlstrategie
     //
     // Wenn beide Möglichkeiten vorhanden sind:
@@ -875,8 +799,7 @@ const Mathe = {
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 09.5 – Aufgabe einer schwachen Rechenart
     // -----------------------------------------------------
 
@@ -898,7 +821,7 @@ const Mathe = {
 
           config,
 
-          schwacheArt.rechenart
+          schwacheArt.rechenart, platzhalterPosition, arten
 
         );
 
@@ -916,8 +839,7 @@ const Mathe = {
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 09.6 – Alternative Schwächenaufgabe
     // -----------------------------------------------------
 
@@ -937,8 +859,7 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      10 – ZENTRALE AUFGABENAUSWAHL
      ======================================================= */
 
@@ -978,8 +899,12 @@ const Mathe = {
 
       optionen.statistik || {};
 
+    // Eine Position pro Auswahl ziehen, auch wenn Wiederholungen verworfen werden.
+    const arten = this.aufgabenPool(modus, einstellungen);
+    const position = arten.includes(Platzhalter.typ)
+      ? this.platzhalterPosition(einstellungen) : undefined;
 
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 10.2 – Gezielte Schwächenaufgabe
     // -----------------------------------------------------
 
@@ -993,7 +918,7 @@ const Mathe = {
 
         statistik,
 
-        letzteAufgaben
+        letzteAufgaben, position, arten
 
       );
 
@@ -1011,8 +936,7 @@ const Mathe = {
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 10.3 – Zufallsaufgabe ohne Wiederholung
     // -----------------------------------------------------
 
@@ -1024,7 +948,7 @@ const Mathe = {
 
         modus,
 
-        einstellungen
+        einstellungen, null, position, arten
 
       );
 
@@ -1046,8 +970,7 @@ const Mathe = {
 
     }
 
-
-    // -----------------------------------------------------
+// -----------------------------------------------------
     // 10.4 – Rückfalllösung bei kleinen Zahlenräumen
     //
     // Wenn keine alternative Aufgabe gefunden wird,
@@ -1064,8 +987,7 @@ const Mathe = {
 
   },
 
-
-  /* =======================================================
+/* =======================================================
      11 – LOKALE ANTWORTPRÜFUNG
      ======================================================= */
 
@@ -1110,7 +1032,6 @@ const Mathe = {
 
 };
 
-
 /* =========================================================
    12 – MODULDIAGNOSE
    ========================================================= */
@@ -1124,7 +1045,6 @@ console.log(
   " geladen."
 
 );
-
 
 /* =========================================================
    ENDE – MATHEMATIKMODUL VERSION 1.5.1

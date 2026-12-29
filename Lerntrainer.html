@@ -55,6 +55,12 @@
      ====================================================== -->
 
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <script src="platzhalter.js?v=1.8.0"></script>
+  <script src="runden.js?v=1.8.0"></script>
+
+  <script src="prod-config.js?v=1.8.0"></script>
+  <script src="sicherung-transport.js?v=1.8.0"></script>
 
   <meta charset="UTF-8">
 
@@ -101,7 +107,7 @@
   <!-- Externe Designdatei -->
 
   <link rel="stylesheet"
-        href="lerntrainer.css?v=1.7.4">
+        href="lerntrainer.css?v=1.8.0">
 
 </head>
 
@@ -956,6 +962,7 @@
 
       <div id="rechenart"></div>
 
+      <div id="rundungsanweisung" hidden></div>
       <div id="rechenaufgabe"></div>
 
       <div class="eingaben">
@@ -965,7 +972,7 @@
 
         <div class="eingabefeld">
 
-          <label for="antwort">
+          <label for="antwort" id="antwortLabel">
 
             Ergebnis
 
@@ -1382,7 +1389,7 @@
   window.addEventListener('resize', schedule);
   window.visualViewport?.addEventListener('resize', schedule);
   new MutationObserver(schedule).observe(t, {attributes:true, attributeFilter:['hidden']});
-  for (const id of ['restbereich','feedback','speicherStatus','fortschritt','trainingLernzeitMathematik']) {
+  for (const id of ['rundungsanweisung','rechenaufgabe','restbereich','feedback','speicherStatus','fortschritt','trainingLernzeitMathematik']) {
     const el = document.getElementById(id);
     if (el) new MutationObserver(schedule).observe(el, {childList:true, characterData:true, subtree:true, attributes:true, attributeFilter:['hidden']});
   }
@@ -1419,12 +1426,12 @@
 })();
 </script>
 
-<script src="mathe.js?v=1.5.1.5"></script>
-<script src="zeitmessung.js?v=1.5.1.5"></script>
-<script src="lernzeit.js?v=1.5.2"></script>
-<script src="speicherung.js?v=1.5.1.5"></script>
-<script src="training.js?v=1.5.1.5"></script>
-<script src="lerntrainer.js?v=1.6.0"></script>
+<script src="mathe.js?v=1.8.0"></script>
+<script src="zeitmessung.js?v=1.8.0"></script>
+<script src="lernzeit.js?v=1.8.0"></script>
+<script src="speicherung.js?v=1.8.0"></script>
+<script src="training.js?v=1.8.0"></script>
+<script src="lerntrainer.js?v=1.8.0"></script>
 
      
 <!-- ======================================================

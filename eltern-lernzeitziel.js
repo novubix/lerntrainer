@@ -13,8 +13,7 @@ const ElternLernzeitziel = {
 
   schnellwahl: [0, 10, 20, 30, 40, 50, 60],
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      01 – EINSTELLUNGSSCHLÜSSEL
      --------------------------------------------------- */
 
@@ -39,8 +38,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      02 – WERTPRÜFUNG
      --------------------------------------------------- */
 
@@ -60,8 +58,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      03 – SERVERUNTERSTÜTZUNG
      --------------------------------------------------- */
 
@@ -95,8 +92,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      04 – WERT BEGRENZEN
      --------------------------------------------------- */
 
@@ -126,8 +122,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      05 – ANZEIGETEXT
      --------------------------------------------------- */
 
@@ -145,8 +140,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  beschreibung(wert) {
+beschreibung(wert) {
 
     if (!this.wertGueltig(wert)) {
 
@@ -182,8 +176,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      06 – HTML-ELEMENT ERSTELLEN
      --------------------------------------------------- */
 
@@ -207,8 +200,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      07 – REGLER ERSTELLEN
      --------------------------------------------------- */
 
@@ -258,8 +250,7 @@ const ElternLernzeitziel = {
 
     let gesperrt = false;
 
-
-    /* 07.1 – Grundstruktur */
+/* 07.1 – Grundstruktur */
 
     const wurzel = this.element(
 
@@ -273,8 +264,7 @@ const ElternLernzeitziel = {
 
     wurzel.dataset.fach = fach;
 
-
-    /* 07.2 – Kopfzeile */
+/* 07.2 – Kopfzeile */
 
     const kopf = this.element(
 
@@ -310,8 +300,7 @@ const ElternLernzeitziel = {
 
     kopf.append(label, wertAnzeige);
 
-
-    /* 07.3 – Reglerzeile */
+/* 07.3 – Reglerzeile */
 
     const reglerzeile = this.element(
 
@@ -401,8 +390,7 @@ const ElternLernzeitziel = {
 
     label.htmlFor = regler.id;
 
-
-    /* 07.4 – Reglergrenzen */
+/* 07.4 – Reglergrenzen */
 
     const grenzen = this.element(
 
@@ -434,8 +422,7 @@ const ElternLernzeitziel = {
 
     );
 
-
-    /* 07.5 – Schnellwahl */
+/* 07.5 – Schnellwahl */
 
     const schnellwahl = this.element(
 
@@ -487,8 +474,7 @@ const ElternLernzeitziel = {
 
     }
 
-
-    /* 07.6 – Beschreibung */
+/* 07.6 – Beschreibung */
 
     const beschreibung = this.element(
 
@@ -514,8 +500,7 @@ const ElternLernzeitziel = {
 
     );
 
-
-    /* 07.7 – Anzeige aktualisieren */
+/* 07.7 – Anzeige aktualisieren */
 
     function aktualisieren() {
 
@@ -587,8 +572,7 @@ const ElternLernzeitziel = {
 
     }
 
-
-    /* 07.8 – Wert ändern */
+/* 07.8 – Wert ändern */
 
     function setzen(neuerWert, melden = true) {
 
@@ -622,8 +606,7 @@ const ElternLernzeitziel = {
 
     }
 
-
-    /* 07.9 – Ereignisse */
+/* 07.9 – Ereignisse */
 
     minus.addEventListener("click", () => {
 
@@ -643,8 +626,7 @@ const ElternLernzeitziel = {
 
     });
 
-
-    /* 07.10 – Zusammenbauen */
+/* 07.10 – Zusammenbauen */
 
     wurzel.append(
 
@@ -664,8 +646,7 @@ const ElternLernzeitziel = {
 
     aktualisieren();
 
-
-    /* 07.11 – Öffentliche Schnittstelle */
+/* 07.11 – Öffentliche Schnittstelle */
 
     return {
 
@@ -711,8 +692,7 @@ const ElternLernzeitziel = {
 
   },
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      08 – KARTE ANZEIGEN
      --------------------------------------------------- */
 
@@ -780,7 +760,6 @@ const ElternLernzeitziel = {
 
 };
 
-
 /* =====================================================
    AUTOMATISCHE TESTS
    VERSION 1.5.2
@@ -842,8 +821,7 @@ function elternLernzeitzielTesten() {
 
   }
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T01 – GRUNDFUNKTIONEN
      --------------------------------------------------- */
 
@@ -973,8 +951,7 @@ function elternLernzeitzielTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T02 – SERVERKOMPATIBILITÄT
      --------------------------------------------------- */
 
@@ -1106,8 +1083,7 @@ function elternLernzeitzielTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T03 – ISOLIERTE TESTUMGEBUNG
      --------------------------------------------------- */
 
@@ -1181,8 +1157,7 @@ function elternLernzeitzielTesten() {
 
   ).textContent;
 
-
-  test("Karte sichtbar", () =>
+test("Karte sichtbar", () =>
 
     !karte.hidden
 
@@ -1336,8 +1311,7 @@ function elternLernzeitzielTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T04 – SCHNELLWAHL
      --------------------------------------------------- */
 
@@ -1427,8 +1401,7 @@ function elternLernzeitzielTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T05 – SCHIEBEREGLER
      --------------------------------------------------- */
 
@@ -1488,8 +1461,7 @@ function elternLernzeitzielTesten() {
 
   });
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T06 – SPERRUNG
      --------------------------------------------------- */
 
@@ -1585,8 +1557,7 @@ function elternLernzeitzielTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T07 – KARTENVERWALTUNG
      --------------------------------------------------- */
 
@@ -1678,8 +1649,7 @@ function elternLernzeitzielTesten() {
 
   );
 
-
-  /* ---------------------------------------------------
+/* ---------------------------------------------------
      T08 – GESAMTERGEBNIS
      --------------------------------------------------- */
 
@@ -1714,7 +1684,6 @@ function elternLernzeitzielTesten() {
   return {bestanden, gesamt};
 
 }
-
 
 /* =====================================================
    ENDE – ELTERN LERNZEITZIEL
