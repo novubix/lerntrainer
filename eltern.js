@@ -709,6 +709,10 @@ async function apiAnfrage(
     }
 
     if (aktion === "eltern_sicherung_vorgang") parameter.set("vorgangId", daten.vorgangId);
+    if (aktion === "eltern_archiv" && daten?.konflikte) {
+      parameter.set("konflikte", daten.konflikte);
+      if (daten.konflikte === "seite") parameter.set("seite", String(daten.seite));
+    }
 
     parameter.set(
       "_",
@@ -1496,6 +1500,7 @@ let archivAnfrageOffen = false;
 let archivLetzteEntscheidung = null;
 let archivAufklappenBearbeitet = false;
 let archivLadeStand = 0;
+let archivKonfliktSeite = 0;
 
 function archivKonfliktHinweis() {
   const anzahl = Eltern.daten?.offeneArchivkonflikte || 0;
@@ -1504,7 +1509,7 @@ function archivKonfliktHinweis() {
     ? "1 Zeitkonflikt bearbeiten" : anzahl + " Zeitkonflikte bearbeiten");
 }
 
-async function archivVerwaltungLaden(oeffnen = false) {
+async function archivVerwaltungLaden(oeffnen = false, seite = 0) {
   const details = $("datenverwaltungDetails");
   if (!details.open) return;
   const stand = ++archivLadeStand;
@@ -1512,7 +1517,7 @@ async function archivVerwaltungLaden(oeffnen = false) {
   $("archivKonfliktBereich").hidden = true;
   meldung("archivMeldung", "");
   try {
-    const daten = await apiAnfrage("eltern_archiv");
+    const daten = await apiAnfrage("eltern_archiv", "GET", { konflikte: oeffnen ? "seite" : "status", seite });
     if (stand !== archivLadeStand || !details.open) return;
     textSetzen("archivAutomatikStatus", daten.integritaetsfehler
       ? "Gesperrt" : (daten.automatikAktiv ? "Aktiv" : "Inaktiv"));
@@ -1520,13 +1525,25 @@ async function archivVerwaltungLaden(oeffnen = false) {
       ? new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })
         .format(new Date(daten.letzterErfolg)) : "Noch kein Lauf erfasst");
     textSetzen("archivOffeneKonflikte", String(daten.offeneKonflikte));
+    if (Eltern.daten) {
+      Eltern.daten.offeneArchivkonflikte = daten.offeneKonflikte;
+      archivKonfliktHinweis();
+    }
     if (daten.integritaetsfehler) {
       meldung("archivMeldung", daten.integritaetsfehler, "fehler");
       return;
     }
-    $("archivKonfliktButton").hidden = !daten.gruppen.length || oeffnen;
+    $("archivKonfliktButton").hidden = !daten.offeneKonflikte || oeffnen;
     $("archivKonfliktBereich").hidden = !oeffnen || !daten.gruppen.length;
-    if (oeffnen) archivKonflikteAnzeigen(daten.gruppen);
+    if (oeffnen) {
+      archivKonfliktSeite = daten.seite ?? 0;
+      const seiten = daten.seiten ?? 1;
+      $("archivSeitenNavigation").hidden = seiten <= 1;
+      $("archivVorherigeSeite").disabled = archivKonfliktSeite === 0;
+      $("archivNaechsteSeite").disabled = archivKonfliktSeite >= seiten - 1;
+      textSetzen("archivSeitenstand", "Seite " + (archivKonfliktSeite + 1) + " von " + seiten);
+      archivKonflikteAnzeigen(daten.gruppen, seiten > 1);
+    }
   } catch (fehler) {
     if (stand === archivLadeStand && details.open) {
       meldung("archivMeldung", fehler.message, "fehler");
@@ -1570,7 +1587,7 @@ function archivZeitEingabe(titel, wert, maximum, gesperrt) {
   return { label, eingabe };
 }
 
-function archivKonflikteAnzeigen(gruppen) {
+function archivKonflikteAnzeigen(gruppen, mehrereSeiten = false) {
   const liste = $("archivKonfliktListe");
   liste.replaceChildren();
   const kontrollfelder = new Map();
@@ -1581,7 +1598,8 @@ function archivKonflikteAnzeigen(gruppen) {
   function sammelaktionenAktualisieren() {
     const anzahl = ausgewaehlt().length;
     const alle = anzahl > 0 && anzahl === gruppen.length;
-    auswahlButton.textContent = alle ? "Alle abwählen" : "Alle auswählen";
+    auswahlButton.textContent = mehrereSeiten ? (alle ? "Seite abwählen" : "Seite auswählen")
+      : (alle ? "Alle abwählen" : "Alle auswählen");
     verwerfenButton.disabled = anzahl === 0;
   }
 
@@ -1669,11 +1687,11 @@ async function archivEntscheiden(aktion, gruppen, zielMillis) {
     await apiAnfrage("eltern_archiv", "POST", { ...daten, id: archivLetzteEntscheidung.id });
     archivLetzteEntscheidung = null;
     await dashboardLaden();
-    await archivVerwaltungLaden(true);
+    await archivVerwaltungLaden(true, archivKonfliktSeite);
   } catch (fehler) {
     if (fehler.message.startsWith("DATENSTAND_VERAENDERT:")) {
       archivLetzteEntscheidung = null;
-      await archivVerwaltungLaden(true);
+      await archivVerwaltungLaden(true, archivKonfliktSeite);
     }
     meldung("archivMeldung", fehler.message, "fehler");
   } finally {
@@ -1695,6 +1713,8 @@ document.addEventListener("DOMContentLoaded", () => {
     archivVerwaltungLaden();
   });
   $("archivKonfliktButton").onclick = () => archivVerwaltungLaden(true);
+  $("archivVorherigeSeite").onclick = () => archivVerwaltungLaden(true, archivKonfliktSeite - 1);
+  $("archivNaechsteSeite").onclick = () => archivVerwaltungLaden(true, archivKonfliktSeite + 1);
   $("archivStartHinweis").onclick = async () => {
     await seiteAnzeigen("verwaltungsseite");
     if (Eltern.seite !== "verwaltungsseite") return;
@@ -2053,15 +2073,22 @@ function sicherungStatusDialog(titel, text, typ = "", laeuft = false) {
   }, { once: true }));
 }
 
-async function sicherungVorgangPruefen(id) {
+async function sicherungVorgangPruefen(id, laeuft = false) {
   sicherungStatusDialog("Serverstatus wird überprüft",
     "Die Antwort ist ausgeblieben. Der tatsächliche Vorgangsstatus wird abgefragt.", "hinweis", true);
-  for (const pause of [0, 2500, 5000, 10000, 20000]) {
+  const kurzePausen = [0, 2500, 5000, 10000, 20000];
+  const ende = performance.now() + 7 * 60 * 1000;
+  for (let versuch = 0; versuch < kurzePausen.length || laeuft; versuch++) {
+    const pause = kurzePausen[versuch] ?? 15000;
+    if (pause >= ende - performance.now()) break;
     if (pause) await new Promise(resolve => setTimeout(resolve, pause));
+    const rest = Math.floor(ende - performance.now());
+    if (rest <= 0) break;
     try {
-      const { vorgang } = await apiAnfrage("eltern_sicherung_vorgang", "GET", { vorgangId: id }, 8000);
+      const { vorgang } = await apiAnfrage("eltern_sicherung_vorgang", "GET", { vorgangId: id }, Math.min(8000, rest));
       if (["ABGESCHLOSSEN", "FEHLER", "OFFEN"].includes(vorgang?.status)) return vorgang;
-      if (vorgang?.status === "IN_BEARBEITUNG") {
+      if (vorgang?.status === "IN_BEARBEITUNG" && !laeuft) {
+        laeuft = true;
         meldung("sicherungDialogText", "Der Server hat den Vorgang angenommen und ist beschäftigt. Der Abschluss wird weiter überprüft.", "hinweis");
       }
     } catch (fehler) {
@@ -2103,7 +2130,9 @@ async function sicherungVorgangAusfuehren(aktion, daten, erneutPruefen = false) 
           });
           ergebnis = antwort.vorgang;
         } catch (fehler) {
-          if (fehler.code === "DATENSTAND_VERALTET" || fehler.code === "VORGANG_ABGEWIESEN" || fehler.zugangVerweigert) {
+          if (aktion === "reset" && fehler.code === "ZEITKONFLIKTE_OFFEN") {
+            ergebnis = { status: "FEHLER", code: fehler.code, meldung: fehler.message };
+          } else if (fehler.code === "DATENSTAND_VERALTET" || fehler.code === "VORGANG_ABGEWIESEN" || fehler.zugangVerweigert) {
             ergebnis = { status: "FEHLER", meldung: fehler.code === "DATENSTAND_VERALTET"
               ? "Der Datenstand wurde geändert. Bitte die Elternzentrale neu öffnen." : fehler.message };
           }
@@ -2111,14 +2140,11 @@ async function sicherungVorgangAusfuehren(aktion, daten, erneutPruefen = false) 
       }
     }
     if (!["ABGESCHLOSSEN", "FEHLER", "OFFEN"].includes(ergebnis?.status)) {
-      ergebnis = await sicherungVorgangPruefen(offen.id);
+      ergebnis = await sicherungVorgangPruefen(offen.id, ergebnis?.status === "IN_BEARBEITUNG");
     }
     const abgelaufen = ergebnis.status === "UNGEKLAERT" &&
       Date.now() - Number(offen.id.split(".")[0]) > 30 * 60 * 1000;
     if (ergebnis.status !== "UNGEKLAERT" || abgelaufen) sicherungOffenenVorgangSetzen(null);
-    if (!ergebnis.neuLaden) {
-      try { sicherungenAnzeigen(await apiAnfrage("eltern_sicherung", "GET", {}, 8000)); } catch {}
-    }
     if (ergebnis.status === "ABGESCHLOSSEN") {
       const reparatur = ergebnis.reparatur;
       const titel = ergebnis.rueckgesichert ? "Vorheriger Datenstand zurückgesichert"
@@ -2137,9 +2163,13 @@ async function sicherungVorgangAusfuehren(aktion, daten, erneutPruefen = false) 
         window.location.reload();
       }
     } else if (ergebnis.status === "FEHLER") {
-      await sicherungStatusDialog(aktion === "reset" ? "Lerndaten-Reset fehlgeschlagen"
-        : "Sicherungsvorgang fehlgeschlagen", ergebnis.meldung, "fehler");
-      if (ergebnis.zeitkonflikte) await archivVerwaltungLaden(true);
+      const zeitkonflikte = aktion === "reset" && (ergebnis.code === "ZEITKONFLIKTE_OFFEN" || ergebnis.zeitkonflikte === true);
+      const titel = zeitkonflikte ? "Zeitkonflikte blockieren den Lerndaten-Reset"
+        : aktion === "reset" ? "Lerndaten-Reset fehlgeschlagen" : "Sicherungsvorgang fehlgeschlagen";
+      const hinweis = ergebnis.meldung || (zeitkonflikte
+        ? "Offene Zeitbuchungen blockieren den Reset. Bitte kläre sie unter „Konflikte bearbeiten“." : "");
+      await sicherungStatusDialog(titel, hinweis, "fehler");
+      if (zeitkonflikte) await archivVerwaltungLaden(true);
     } else if (ergebnis.status === "OFFEN") {
       await sicherungStatusDialog(ergebnis.reset ? "Lerndaten-Reset ist offen" : "Wiederherstellung ist offen",
         "In der Datenverwaltung kannst du den Vorgang fortsetzen oder den vorherigen Datenstand zurücksichern.", "hinweis");
@@ -2147,6 +2177,9 @@ async function sicherungVorgangAusfuehren(aktion, daten, erneutPruefen = false) 
       const hinweis = abgelaufen ? "Prüfe die Sicherungsliste und den Datenstand, bevor du einen neuen Vorgang startest."
         : "Der Vorgang wurde nicht erneut gesendet. Prüfe den Vorgangsstatus später in der Datenverwaltung.";
       await sicherungStatusDialog("Vorgangsausgang ungeklärt", hinweis, "hinweis");
+    }
+    if (!ergebnis.neuLaden) {
+      try { sicherungenAnzeigen(await apiAnfrage("eltern_sicherung", "GET", {}, 8000)); } catch {}
     }
   } finally {
     sicherungAnfrageAktiv = false;

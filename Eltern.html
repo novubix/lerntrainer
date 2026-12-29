@@ -89,7 +89,7 @@
      <script src="eltern-historie.js?v=1.8.0" defer></script>
      <script src="eltern-tagesziele.js?v=1.8.0" defer></script>
      <script src="eltern-lernzeitziel.js?v=1.8.0" defer></script>
-     <script src="eltern.js?v=1.8.0" defer></script>
+     <script src="eltern.js?v=1.8.0-014c" defer></script>
 
 <style>
 #fachVerwaltungListe { display:grid; gap:8px; margin:12px 0; }
@@ -191,7 +191,7 @@
       </form>
 
       <div class="version">
-        Elternzentrale · Version 1.6.3
+        Elternzentrale · Version 1.8.0
       </div>
 
     </div>
@@ -1096,6 +1096,11 @@
               </button>
               <div id="archivKonfliktBereich" hidden>
                 <div id="archivKonfliktListe"></div>
+                <div id="archivSeitenNavigation" class="archiv-aktionen" hidden>
+                  <button type="button" id="archivVorherigeSeite" class="button sekundaer">Zurück</button>
+                  <span id="archivSeitenstand" aria-live="polite"></span>
+                  <button type="button" id="archivNaechsteSeite" class="button sekundaer">Weiter</button>
+                </div>
                 <div class="archiv-aktionen archiv-sammelaktionen">
                   <button type="button" id="archivAlleAuswaehlen" class="button sekundaer">
                     Alle auswählen
@@ -1208,7 +1213,7 @@
 
     <footer class="fusszeile">
 
-      Lerntrainer · Elternzentrale · Version 1.6.3
+      Lerntrainer · Elternzentrale · Version 1.8.0
 
     </footer>
 
