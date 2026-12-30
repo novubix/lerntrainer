@@ -1314,16 +1314,66 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 12px;
 }
 
-.ladeanzeige {
-  padding: 14px;
-  margin-bottom: 16px;
+.kopf-status {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  min-block-size: 26px;
+}
 
-  background: var(--lade-bg);
+.status-vorgang {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  visibility: hidden;
+  white-space: nowrap;
+  font-size: .9375rem;
+  line-height: 1.25;
+  color: #93c5fd;
+  --ui-ladekreis-groesse: 24px;
+  --ui-ladekreis-rahmen: 3px;
+  --ui-ladekreis-farbe: currentColor;
+}
+
+.status-vorgang > .ui-ladekreis { flex: 0 0 auto; }
+
+.status-vorgang-text {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.status-vorgang-text .ui-ladepunkte { flex: 0 0 3ch; }
+
+.status-vorgang.aktiv { visibility: visible; }
+.status-vorgang:not(.aktiv) .ui-ladepunkte > span { animation: none; }
+.status-vorgang:not(.aktiv) .ui-ladekreis { animation-play-state: paused; }
+
+.status-lesetext {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 900px) {
+  .kopf-inhalt { flex-wrap: wrap; }
+
+  .kopf-status {
+    order: 11;
+    flex-basis: 100%;
+  }
+}
+
+.meldung.laeuft {
   color: var(--blau-dunkel);
-
-  border-radius: 12px;
-  text-align: center;
-  font-size: 14px;
+  background: var(--lade-bg);
+  border-radius: 10px;
+  padding: 12px;
 }
 
 #appMeldung {
@@ -3007,11 +3057,6 @@ input[type="range"].lernzeitziel-regler::-moz-range-thumb {
   margin-top: 10px;
 }
 .sicherung-eintrag-aktionen .button { min-width: 0; overflow-wrap: anywhere; }
-.sicherung-dialog {
-  max-height: 85vh;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
 .sicherung-dialog label { display: grid; gap: 6px; }
 .sicherung-dialog input { box-sizing: border-box; width: 100%; }
 .sicherung-dialog .archiv-aktionen {
@@ -3029,15 +3074,8 @@ input[type="range"].lernzeitziel-regler::-moz-range-thumb {
   line-height: 32px;
   box-sizing: border-box;
 }
-#sicherungDialogStatus.laeuft {
-  border: 3px solid transparent;
-  border-top-color: var(--blau);
-  border-right-color: var(--blau);
-  border-radius: 50%;
-  animation: sicherung-drehen 0.9s linear infinite;
-}
+#sicherungDialogStatus.ui-ladekreis { display: block; }
 #sicherungDialogStatus.erfolg { color: var(--gruen); }
-@keyframes sicherung-drehen { to { transform: rotate(360deg); } }
 .quarantaene-anzahl > div {
   display: flex;
   justify-content: space-between;
@@ -3051,7 +3089,13 @@ input[type="range"].lernzeitziel-regler::-moz-range-thumb {
 .fach-speicherleiste { max-width:1100px; margin:auto; padding:0 22px 10px; display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
 .fach-speicherleiste[hidden] { display:none; }
 .fach-speicherleiste .button { width:auto; min-width:110px; }
-.fach-speicherleiste .meldung { flex:1 1 200px; margin:0; }
+.fach-speicherstatus { display:grid; align-items:center; flex:1 1 18rem; min-inline-size:0; min-block-size:24px; }
+.fach-speicherstatus > :not(.status-lesetext) { grid-area:1 / 1; }
+.fach-speicherstatus .meldung { min-inline-size:0; margin:0; }
+
+@media (max-width: 580px) {
+  .fach-speicherleiste { padding-inline:12px; }
+  .fach-speicherstatus { flex-basis:100%; }
+}
 .aenderungen-dialog { color:var(--text); background:var(--karte); border:1px solid var(--linie); border-radius:16px; padding:24px; width:min(440px,90vw); box-sizing:border-box; }
-.aenderungen-dialog::backdrop { background:rgba(0,0,0,.65); }
 .aenderungen-dialog form { display:grid; gap:10px; margin-top:18px; }

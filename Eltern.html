@@ -84,12 +84,14 @@
         href="lerntrainer.png">
 
   <link rel="stylesheet"
-        href="eltern.css?v=1.8.0">
+        href="eltern.css?v=1.8.0-015d">
+  <link rel="stylesheet" href="ui.css?v=1.8.0-015d">
+  <script src="ui.js?v=1.8.0-015d" defer></script>
   
-     <script src="eltern-historie.js?v=1.8.0" defer></script>
-     <script src="eltern-tagesziele.js?v=1.8.0" defer></script>
-     <script src="eltern-lernzeitziel.js?v=1.8.0" defer></script>
-     <script src="eltern.js?v=1.8.0-014c" defer></script>
+     <script src="eltern-historie.js?v=1.8.0-015d" defer></script>
+     <script src="eltern-tagesziele.js?v=1.8.0-015d" defer></script>
+     <script src="eltern-lernzeitziel.js?v=1.8.0-015d" defer></script>
+     <script src="eltern.js?v=1.8.0-015d" defer></script>
 
 <style>
 #fachVerwaltungListe { display:grid; gap:8px; margin:12px 0; }
@@ -239,6 +241,14 @@
         </div>
 
 
+        <div class="kopf-status">
+          <div id="ladeAnzeige" class="status-vorgang" aria-hidden="true">
+            <span class="ui-ladekreis" aria-hidden="true"></span>
+            <span class="status-vorgang-text">Daten werden geladen<span class="ui-ladepunkte" aria-hidden="true"><span>...</span></span></span>
+          </div>
+          <span id="kopfStatusText" class="status-lesetext" role="status"></span>
+        </div>
+
         <button type="button"
                 id="aktualisierenButton"
                 class="icon-button"
@@ -263,9 +273,14 @@
 
             <div class="fach-speicherleiste" id="fachSpeicherleiste" hidden>
 
-              <p id="speicherMeldung"
-                 class="meldung"
-                 role="status"></p>
+              <div class="fach-speicherstatus">
+                <p id="speicherMeldung" class="meldung" role="status"></p>
+                <div id="speichernAnzeige" class="status-vorgang" aria-hidden="true">
+                  <span class="ui-ladekreis" aria-hidden="true"></span>
+                  <span class="status-vorgang-text">Einstellungen werden gespeichert<span class="ui-ladepunkte" aria-hidden="true"><span>...</span></span></span>
+                </div>
+                <span id="speichernStatusText" class="status-lesetext" role="status"></span>
+              </div>
 
               <button type="submit" form="einstellungenForm"
                       id="speichernButton"
@@ -293,15 +308,6 @@
       <!-- ===============================================
            05 – LADEANZEIGE UND MELDUNGEN
            =============================================== -->
-
-      <div id="ladeAnzeige"
-           class="ladeanzeige"
-           role="status"
-           hidden>
-
-        Daten werden geladen ...
-
-      </div>
 
       <div id="appMeldung"
            class="meldung"
@@ -1219,16 +1225,16 @@
 
   </div>
 
-<dialog id="aenderungenDialog" class="aenderungen-dialog" aria-labelledby="aenderungenTitel">
+<dialog id="aenderungenDialog" class="ui-dialog aenderungen-dialog" aria-labelledby="aenderungenTitel">
 <h2 id="aenderungenTitel">Nicht gespeicherte Änderungen</h2>
 <p>Wie möchtest du fortfahren?</p>
 <form method="dialog">
 <button class="button primaer" value="save">Speichern und verlassen</button>
-<button class="button sekundaer" value="discard">Verwerfen und verlassen</button>
+<button class="button gefahr" value="discard">Verwerfen und verlassen</button>
 <button class="button sekundaer" value="cancel" autofocus>Abbrechen und bleiben</button>
 </form></dialog>
 
-<dialog id="sicherungDialog" class="aenderungen-dialog sicherung-dialog"
+<dialog id="sicherungDialog" class="ui-dialog aenderungen-dialog sicherung-dialog"
         aria-labelledby="sicherungDialogTitel" aria-describedby="sicherungDialogText">
   <h2 id="sicherungDialogTitel"></h2>
   <div id="sicherungDialogStatus" aria-hidden="true" hidden></div>

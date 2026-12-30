@@ -1,0 +1,59 @@
+/* Gemeinsame Geometrie, Scrollverhalten und Statusanimationen. */
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has(.ui-dialog[open]),
+body:has(.ui-dialog[open]) {
+  overflow: hidden;
+}
+
+.ui-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  max-inline-size: calc(100% - 16px);
+  max-block-size: calc(100vh - 16px);
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.ui-dialog::backdrop {
+  background: var(--ui-dialog-hintergrund, rgba(0, 0, 0, .65));
+}
+
+.ui-ladekreis {
+  display: inline-block;
+  box-sizing: border-box;
+  inline-size: var(--ui-ladekreis-groesse, 32px);
+  block-size: var(--ui-ladekreis-groesse, 32px);
+  border: var(--ui-ladekreis-rahmen, 3px) solid transparent;
+  border-top-color: var(--ui-ladekreis-farbe, var(--blau));
+  border-right-color: var(--ui-ladekreis-farbe, var(--blau));
+  border-radius: 50%;
+  animation: ui-drehen .9s linear infinite;
+}
+
+@keyframes ui-drehen {
+  to { transform: rotate(360deg); }
+}
+
+.ui-ladepunkte {
+  display: inline-block;
+  inline-size: 3ch;
+  font-family: monospace;
+}
+
+.ui-ladepunkte > span {
+  display: block;
+  overflow: hidden;
+  inline-size: 0;
+  animation: ui-ladepunkte 2800ms steps(4, end) infinite;
+}
+
+@keyframes ui-ladepunkte {
+  to { inline-size: 4ch; }
+}

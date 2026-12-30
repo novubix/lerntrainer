@@ -2885,8 +2885,7 @@ letzteSpeicherwarteMillisekunden:
 
     this.lernzeitAnhalten();
 
-    document.getElementById("beendenDialog")
-      .hidden = true;
+    LerntrainerUI.dialogSchliessen(document.getElementById("beendenDialog"));
 
     this.pausiert = false;
 
@@ -3039,8 +3038,7 @@ letzteSpeicherwarteMillisekunden:
     document.getElementById("abschlussseite")
       .hidden = false;
 
-    document.getElementById("beendenDialog")
-      .hidden = true;
+    LerntrainerUI.dialogSchliessen(document.getElementById("beendenDialog"));
 
     let titel = "⭐ Super gemacht!";
 
